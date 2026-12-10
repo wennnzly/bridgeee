@@ -26,6 +26,13 @@ npm start          # http://localhost:8787  (PORT env var to change)
 
 To deploy, run `npm run build && npm start` on any Node host that supports WebSockets (Fly.io, Render, Railway…). Rooms live in memory, so run a single instance.
 
+### Render
+
+[`render.yaml`](render.yaml) sets up a single free web service. In the Render dashboard choose **New → Blueprint**, connect this repo and pick the branch to deploy; every push to that branch redeploys.
+
+- The free plan sleeps after 15 minutes without traffic, and the first visit afterwards takes about a minute. Open the site yourself before inviting people.
+- Any deploy, restart or sleep closes every open table, so avoid pushing to the deployed branch mid-game.
+
 ## Checks
 
 ```sh
