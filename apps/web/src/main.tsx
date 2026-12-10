@@ -8,6 +8,7 @@ import { loadProfile, saveProfile } from './lib/profile';
 import { net } from './net/connection';
 import { Sound } from './sound';
 import { time } from './three/util';
+import { applyQuality, loadQuality } from './three/quality';
 
 async function boot() {
   try {
@@ -19,6 +20,7 @@ async function boot() {
 
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   director.init(canvas);
+  applyQuality(loadQuality());
   hooks.onPlay = card => { Sound.tap(); net.send({ type: 'play', card }); };
   hooks.onIllegal = text => store.set({ illegalNote: { text, at: Date.now() } });
 

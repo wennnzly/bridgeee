@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react';
 import type { Animal, EmoteId, Snapshot } from '@bridgeee/engine';
 import type { StoredProfile } from './profile';
 
-export interface Note { id: number; text: string; kind: 'error' | 'info'; at: number }
+/** `link` notes can be tapped and their text selected, for copying by hand. */
+export interface Note { id: number; text: string; kind: 'error' | 'info' | 'link'; at: number }
 export interface EmoteBubble { key: number; playerId: string; seat: number | null; text: string; at: number }
 export type Cine =
   | { kind: 'contract'; level: number; strain: string; bidder: string; called: string; role: string; roleKind: 'bidder' | 'partner' | 'defender' | 'spectator' }
@@ -29,6 +30,10 @@ export interface AppState {
   detective: Record<string, boolean>;
   confetti: number;
   pendingCode: string | null;
+  /** The last code we tried to join, kept when the table wasn't found. */
+  triedCode: string | null;
+  /** Seat whose face-up hand (after a rejected claim) is open in the card view. */
+  faceUpSeat: number | null;
   selectedCard: string | null;
   illegalNote: { text: string; at: number } | null;
   lastEmote: Partial<Record<EmoteId, number>>;
@@ -50,7 +55,7 @@ function createStore<T extends object>(init: T) {
 
 export const store = createStore<AppState>({
   screen: 'landing', profile: null, profileOpen: false, conn: 'idle', snap: null, cine: null, notes: [], emotes: [], busy: false,
-  scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {}, confetti: 0, pendingCode: null,
+  scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {}, confetti: 0, pendingCode: null, triedCode: null, faceUpSeat: null,
   selectedCard: null, illegalNote: null, lastEmote: {},
 });
 

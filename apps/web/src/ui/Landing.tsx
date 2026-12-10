@@ -7,6 +7,7 @@ import { ANIMAL_STYLE } from '../three/art';
 import { net } from '../net/connection';
 import { Sound } from '../sound';
 import { Portrait } from './bits';
+import { type Quality, applyQuality, quality } from '../three/quality';
 
 type Next = 'host' | 'join' | 'practice' | 'code' | null;
 let afterProfile: Next = null;
@@ -17,7 +18,7 @@ function go(next: Next) {
   Sound.init(); Sound.tap();
   if (next === 'host') net.host(p);
   else if (next === 'practice') net.practice(p);
-  else if (next === 'join') store.set({ screen: 'join' });
+  else if (next === 'join') store.set({ screen: 'join', triedCode: null });
   else if (next === 'code' && store.get().pendingCode) { net.join(p, store.get().pendingCode!); store.set({ pendingCode: null }); }
 }
 
@@ -72,6 +73,7 @@ export function ProfileModal() {
   const profile = useStore(s => s.profile);
   const [name, setName] = useState(profile?.name ?? '');
   const [animal, setAnimal] = useState<Animal>(profile?.animal ?? 'fox');
+  const [gfx, setGfx] = useState<Quality>(quality);
   useEffect(() => { if (open) { setName(profile?.name ?? ''); setAnimal(profile?.animal ?? ANIMALS[Math.floor(Math.random() * ANIMALS.length)]); } }, [open]);
   if (!open) return null;
   const save = () => {
@@ -102,6 +104,15 @@ export function ProfileModal() {
             </button>
           ))}
         </div>
+        <div className="field"><span>Graphics</span></div>
+        <div className="seg gfx" role="radiogroup" aria-label="Graphics">
+          {(['smooth', 'pretty'] as const).map(q => (
+            <button key={q} role="radio" aria-checked={gfx === q} className={gfx === q ? 'on' : ''} onClick={() => { Sound.tap(); applyQuality(q, true); setGfx(q); }}>
+              <b>{q === 'smooth' ? 'Smooth' : 'Pretty'}</b>
+              <i>{q === 'smooth' ? 'Quicker on phones' : 'Softer shadows, sharper'}</i>
+            </button>
+          ))}
+        </div>
         <div className="row">
           {profile && <button className="linkish" onClick={() => store.set({ profileOpen: false })}>Cancel</button>}
           <button className="btn" onClick={save}>{profile ? 'Save' : 'Sit down'}</button>
@@ -111,34 +122,93 @@ export function ProfileModal() {
   );
 }
 
+const CODE_LEN = 4;
+
+/** The code in whatever was typed or pasted: a bare code, or an invite link (…/r/PURR). */
+export function codeFrom(raw: string): string {
+  const link = raw.match(/\/r\/([A-Za-z]{4,6})/);
+  return normalizeCode(link ? link[1] : raw).slice(0, CODE_LEN);
+}
+
 export function JoinScreen() {
-  const [code, setCode] = useState('');
+  // `raw` is exactly what the keyboard put in the box. It is never rewritten while typing:
+  // replacing it (e.g. uppercasing) mid-word makes Android keyboards jump the cursor to the
+  // start, which typed codes in reverse (PURR → RRUP).
+  // after a "not found" the letters you tried stay on screen to check (PRD J5)
+  const [raw, setRaw] = useState(() => store.get().triedCode ?? '');
+  const lastJoined = useRef(store.get().triedCode ?? '');
   const ref = useRef<HTMLInputElement>(null);
+  const code = codeFrom(raw);
+  const toEnd = () => { const el = ref.current; if (el && document.activeElement === el) el.setSelectionRange(el.value.length, el.value.length); };
   useEffect(() => { ref.current?.focus(); }, []);
-  const submit = () => {
-    const c = normalizeCode(code);
-    if (c.length < 4) { note('Room codes are four letters', 'info'); return; }
+  const submit = (c = code) => {
+    if (c.length < CODE_LEN) { note('Room codes are four letters', 'info'); return; }
+    lastJoined.current = c;
     const p = store.get().profile!;
     Sound.tap();
     net.join(p, c);
   };
-  const letters = code.padEnd(4, ' ').slice(0, Math.max(4, code.length)).split('');
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    const next = codeFrom(v);
+    if (next.length > code.length) Sound.tap();
+    setRaw(v);
+    // four letters in: join straight away (once per code, so a "not found" doesn't loop)
+    const composing = (e.nativeEvent as InputEvent).isComposing;
+    if (next.length === CODE_LEN && next !== lastJoined.current && !composing) submit(next);
+  };
+  const letters = code.padEnd(CODE_LEN, ' ').split('');
   return (
     <div className="modal-back ia">
-      <div className="paper modal" onClick={() => ref.current?.focus()}>
+      <div className="paper modal">
         <h2>Join a table</h2>
-        <div className="sub">Type the four letters on your friend’s luggage tag.</div>
-        <div className="tiles" aria-hidden="true">
-          {letters.map((ch, i) => <div key={i} className={`tile ${i === Math.min(code.length, letters.length - 1) ? 'cur' : ''}`}>{ch.trim()}</div>)}
-        </div>
-        <input
-          ref={ref} className="hidden-input" aria-label="Room code" value={code} autoCapitalize="characters" autoComplete="off" spellCheck={false}
-          onChange={e => { const v = normalizeCode(e.target.value); if (v.length > code.length) Sound.tap(); setCode(v); }}
-          onKeyDown={e => { if (e.key === 'Enter') submit(); }}
-        />
+        <div className="sub">Type the four letters on your friend’s luggage tag, or paste their invite link.</div>
+        <label className="tiles-wrap">
+          <div className="tiles" aria-hidden="true">
+            {letters.map((ch, i) => <div key={i} className={`tile ${i === Math.min(code.length, CODE_LEN - 1) ? 'cur' : ''}`}>{ch.trim()}</div>)}
+          </div>
+          <input
+            ref={ref} className="code-input" aria-label="Room code" value={raw}
+            type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+            onChange={onChange} onFocus={toEnd} onClick={toEnd} onKeyUp={toEnd}
+            onCompositionEnd={e => { const c = codeFrom(e.currentTarget.value); if (c.length === CODE_LEN && c !== lastJoined.current) submit(c); }}
+            onKeyDown={e => { if (e.key === 'Enter') submit(); }}
+          />
+        </label>
         <div className="row">
           <button className="linkish" onClick={() => { store.set({ screen: 'landing' }); history.replaceState(null, '', '/'); }}>Back</button>
-          <button className="btn" onClick={submit} disabled={code.length < 4}>Join</button>
+          {code && <button className="linkish" onClick={() => { setRaw(''); lastJoined.current = ''; ref.current?.focus(); }}>Clear</button>}
+          <button className="btn" onClick={() => submit()} disabled={code.length < CODE_LEN}>Join</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A free server sleeps when nobody's playing and takes up to a minute to wake. Without this,
+ *  tapping Host or Join on a cold server showed nothing at all, which looked broken (PRD S5). */
+export function Waking() {
+  const conn = useStore(s => s.conn);
+  const screen = useStore(s => s.screen);
+  const trying = screen !== 'table' && conn !== 'idle' && conn !== 'closed';
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    setSecs(0);
+    if (!trying) return;
+    const t0 = Date.now();
+    const iv = setInterval(() => setSecs(Math.floor((Date.now() - t0) / 1000)), 500);
+    return () => clearInterval(iv);
+  }, [trying]);
+  if (!trying || secs < 3) return null;
+  return (
+    <div className="modal-back ia waking">
+      <div className="paper modal" role="status" aria-live="polite">
+        <h2>Waking up the table…</h2>
+        <div className="sub">The server naps when nobody’s playing. It can take up to a minute to put the kettle on.</div>
+        <div className="kettle" aria-hidden="true"><span /><span /><span /></div>
+        <div className="row">
+          <span className="waited">{secs}s</span>
+          <button className="linkish" onClick={() => { net.leave(); store.set({ screen: 'landing' }); history.replaceState(null, '', '/'); }}>Cancel</button>
         </div>
       </div>
     </div>
