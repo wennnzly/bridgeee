@@ -1,7 +1,9 @@
 /** Always-on table HUD: plaque, tally, luggage tag, auction slip, nameplates, your chip, prompt (DESIGN.md §8). */
 import { useEffect, useRef, useState } from 'react';
 import { BID_MEANING, EMOTES, PARTNER_EMOTES, type EmoteId, type Seat, type Snapshot, targets } from '@bridgeee/engine';
-import { store, useStore, note } from '../lib/store';
+import { store, useStore } from '../lib/store';
+import { invite } from '../lib/invite';
+import { useNarrow } from '../lib/narrow';
 import { net } from '../net/connection';
 import { director } from '../three/director';
 import { Sound } from '../sound';
@@ -86,12 +88,13 @@ function TallyTag({ s }: { s: Snapshot }) {
 export function TopRight() {
   const s = useStore(x => x.snap);
   const muted = useMuted();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   if (!s) return null;
-  const copy = () => {
+  const copy = async () => {
     Sound.tap();
-    const url = `${location.origin}/r/${s.code}`;
-    navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => note(url));
+    const r = await invite(s.code);
+    const label = r === 'shared' ? 'Sent!' : r === 'copied' ? 'Copied!' : null;
+    if (label) { setCopied(label); setTimeout(() => setCopied(null), 1600); }
   };
   return (
     <div className="top-right">
@@ -106,7 +109,7 @@ export function TopRight() {
           <div className="lbl">{s.practice ? 'Practice' : 'Table'}</div>
           <div className="code">{s.practice ? 'BOTS' : s.code}</div>
           {!s.practice && (
-            <button className="copy" onClick={copy}>{Icon.copy}<span>{copied ? 'Copied!' : 'Invite'}</span></button>
+            <button className="copy" onClick={copy} aria-label="Invite friends">{Icon.copy}<span>{copied ?? 'Invite'}</span></button>
           )}
         </div>
       </div>
@@ -263,8 +266,10 @@ export function Nameplates() {
         if (narrow) {
           // portrait phones: West/East become edge tabs, North sits just under the top HUD (DESIGN.md §13)
           const hudBottom = Math.max(0, ...hud.filter(r => r.left < innerWidth * 0.6).map(r => r.bottom));
+          // in the lobby West/East sit higher, clear of the lobby sheet at the bottom
+          const lobby = store.get().snap?.phase === 'lobby';
           if (rel === 2) { x = innerWidth / 2 - w / 2; y = Math.max(y, hudBottom + 6); }
-          else { x = rel === 1 ? 4 : innerWidth - w - 4; y = Math.max(hudBottom + h + 16, innerHeight * 0.4); }
+          else { x = rel === 1 ? 4 : innerWidth - w - 4; y = Math.max(hudBottom + h + 16, innerHeight * (lobby ? 0.3 : 0.4)); }
         }
         x = clamp(x, 6, innerWidth - w - 6); y = clamp(y, 6, innerHeight - h - 6);
         if (!narrow && rel === 2 && hits(x, y, w, h)) { const lo = director.anchorScreen(2, true); if (lo) y = clamp(lo.y, 6, innerHeight - h - 6); }
@@ -338,8 +343,10 @@ export function YouChip() {
 export function BottomLeft() {
   const s = useStore(x => x.snap);
   const conn = useStore(x => x.conn);
+  const narrow = useNarrow();
   if (!s) return null;
-  const watchers = s.players.filter(p => p.seat === null && p.connected);
+  // on phones the lobby sheet lists who's in the armchair, so this would only sit underneath it
+  const watchers = narrow && s.phase === 'lobby' ? [] : s.players.filter(p => p.seat === null && p.connected);
   return (
     <div className="bottom-left">
       {conn === 'reconnecting' && <div className="paper conn">Reconnecting…</div>}

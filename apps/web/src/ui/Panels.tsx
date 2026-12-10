@@ -5,6 +5,8 @@ import {
 } from '@bridgeee/engine';
 import { store, useStore } from '../lib/store';
 import { net } from '../net/connection';
+import { invite } from '../lib/invite';
+import { useNarrow } from '../lib/narrow';
 import { Sound } from '../sound';
 import { BidText, CardText, Icon, Portrait, Strain, Suit, seatName, useCountdown } from './bits';
 import { P } from '../three/util';
@@ -272,42 +274,88 @@ function Seg<T extends string | number | boolean>({ value, options, onChange, di
   );
 }
 
-export function LobbyPanel() {
-  const s = useStore(x => x.snap);
-  const [open, setOpen] = useState(false);
-  if (!s || s.phase !== 'lobby') return null;
-  const host = s.host === s.you;
+function TableSettings({ s, onDone }: { s: Snapshot; onDone: () => void }) {
   const st = s.settings;
   const set = (p: Partial<Settings>) => net.send({ type: 'settings', settings: p });
-  const hostName = s.players.find(p => p.host)?.name ?? 'the host';
+  return (
+    <>
+      <div className="setrow">Boards <Seg value={st.boards} options={[[4, '4'], [8, '8'], [12, '12']]} onChange={v => set({ boards: v })} /></div>
+      <div className="setrow">Weak-hand wash <Seg value={st.wash} options={[['choice', 'ask'], ['auto', 'auto'], ['off', 'off']]} onChange={v => set({ wash: v })} /></div>
+      <div className="setrow">Turn timer <Seg value={st.turnTimer} options={[[0, 'off'], [30, '30s'], [60, '60s']]} onChange={v => set({ turnTimer: v })} /></div>
+      <div className="setrow">Learning aids <Seg value={st.aids} options={[[true, 'on'], [false, 'off']]} onChange={v => set({ aids: v })} /></div>
+      <div className="setrow">Bots <Seg value={st.botSkill} options={[['gentle', 'gentle'], ['canny', 'canny']]} onChange={v => set({ botSkill: v })} /></div>
+      <div className="setrow">Pass is final <Seg value={st.passIsFinal} options={[[false, 'no'], [true, 'yes']]} onChange={v => set({ passIsFinal: v })} /></div>
+      <div className="setrow">Go solo <Seg value={st.goSolo} options={[[false, 'no'], [true, 'yes']]} onChange={v => set({ goSolo: v })} /></div>
+      <div className="setrow">“Call it” rule <Seg value={st.callIt} options={[[false, 'no'], [true, 'yes']]} onChange={v => set({ callIt: v })} /></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}><button className="btn small" onClick={onDone}>Done</button></div>
+    </>
+  );
+}
+
+function settingsSummary(s: Snapshot) {
+  const st = s.settings;
   const rules = [st.passIsFinal && 'pass is final', st.goSolo && 'go solo', st.callIt && '“call it”'].filter(Boolean);
-  const summary = `${st.boards} boards · wash: ${st.wash === 'choice' ? 'ask' : st.wash} · timer: ${st.turnTimer ? `${st.turnTimer}s` : 'off'} · aids ${st.aids ? 'on' : 'off'} · ${st.botSkill} bots${rules.length ? ' · ' + rules.join(', ') : ''}`;
+  return `${st.boards} boards · wash: ${st.wash === 'choice' ? 'ask' : st.wash} · timer: ${st.turnTimer ? `${st.turnTimer}s` : 'off'} · aids ${st.aids ? 'on' : 'off'} · ${st.botSkill} bots${rules.length ? ' · ' + rules.join(', ') : ''}`;
+}
+
+function InviteButton({ code }: { code: string }) {
+  const [done, setDone] = useState<string | null>(null);
+  const go = async () => {
+    Sound.tap();
+    const r = await invite(code);
+    const label = r === 'shared' ? 'Sent!' : r === 'copied' ? 'Link copied!' : null;
+    if (label) { setDone(label); setTimeout(() => setDone(null), 1800); }
+  };
+  return <button className="btn small" onClick={go}>{Icon.share}{done ?? 'Invite friends'}</button>;
+}
+
+export function LobbyPanel() {
+  const s = useStore(x => x.snap);
+  const narrow = useNarrow();
+  const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  if (!s || s.phase !== 'lobby') return null;
+  const host = s.host === s.you;
+  const hostName = s.players.find(p => p.host)?.name ?? 'the host';
+  const title = host ? 'Your table' : `${hostName}’s table`;
+  const settingsBtn = host && !open && <button className="btn small quiet" onClick={() => { Sound.pageTurn(); setOpen(true); }}>Table settings</button>;
+
+  if (narrow) {
+    // phones: one bottom sheet holds everything, in order, so nothing overlaps (PRD H1–H4)
+    const watchers = s.players.filter(p => p.seat === null && p.connected);
+    return (
+      <div className={`lobby-panel lobby-sheet paper ia ${collapsed ? 'collapsed' : ''}`} role="region" aria-label={title}>
+        <div className="sheet-head">
+          <h3>{title}</h3>
+          <button className="sheet-toggle" aria-expanded={!collapsed} onClick={() => { Sound.tap(); setCollapsed(c => !c); setOpen(false); }}>
+            {collapsed ? Icon.up : Icon.down}{collapsed ? 'More' : 'Less'}
+          </button>
+        </div>
+        {!collapsed && !open && <div className="help">Share the code, tap a chair to sit, then lift your teacup.</div>}
+        {!collapsed && !open && <div className="summary">{settingsSummary(s)}</div>}
+        {!collapsed && !open && (settingsBtn || !s.practice) && (
+          <div className="sheet-row">{settingsBtn}{!s.practice && <InviteButton code={s.code} />}</div>
+        )}
+        {!collapsed && !open && watchers.length > 0 && (
+          <div className="summary">In the armchair: {watchers.map(w => (w.id === s.you ? 'you' : w.name)).join(', ')}</div>
+        )}
+        {open ? <TableSettings s={s} onDone={() => setOpen(false)} /> : <LobbyActions s={s} />}
+      </div>
+    );
+  }
   return (
     <div className="lobby-panel paper ia">
-      <h3>{host ? 'Your table' : `${hostName}’s table`}</h3>
+      <h3>{title}</h3>
       <div className="help">Share the code on the luggage tag. Tap a chair to sit, then lift your teacup when you’re ready.</div>
-      {!open && <div className="summary">{summary}</div>}
-      {host && !open && <button className="btn small quiet" onClick={() => { Sound.pageTurn(); setOpen(true); }}>Table settings</button>}
-      {open && (
-        <>
-          <div className="setrow">Boards <Seg value={st.boards} options={[[4, '4'], [8, '8'], [12, '12']]} onChange={v => set({ boards: v })} /></div>
-          <div className="setrow">Weak-hand wash <Seg value={st.wash} options={[['choice', 'ask'], ['auto', 'auto'], ['off', 'off']]} onChange={v => set({ wash: v })} /></div>
-          <div className="setrow">Turn timer <Seg value={st.turnTimer} options={[[0, 'off'], [30, '30s'], [60, '60s']]} onChange={v => set({ turnTimer: v })} /></div>
-          <div className="setrow">Learning aids <Seg value={st.aids} options={[[true, 'on'], [false, 'off']]} onChange={v => set({ aids: v })} /></div>
-          <div className="setrow">Bots <Seg value={st.botSkill} options={[['gentle', 'gentle'], ['canny', 'canny']]} onChange={v => set({ botSkill: v })} /></div>
-          <div className="setrow">Pass is final <Seg value={st.passIsFinal} options={[[false, 'no'], [true, 'yes']]} onChange={v => set({ passIsFinal: v })} /></div>
-          <div className="setrow">Go solo <Seg value={st.goSolo} options={[[false, 'no'], [true, 'yes']]} onChange={v => set({ goSolo: v })} /></div>
-          <div className="setrow">“Call it” rule <Seg value={st.callIt} options={[[false, 'no'], [true, 'yes']]} onChange={v => set({ callIt: v })} /></div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}><button className="btn small" onClick={() => setOpen(false)}>Done</button></div>
-        </>
-      )}
+      {!open && <div className="summary">{settingsSummary(s)}</div>}
+      {settingsBtn}
+      {open && <TableSettings s={s} onDone={() => setOpen(false)} />}
     </div>
   );
 }
 
-export function LobbyBottom() {
-  const s = useStore(x => x.snap);
-  if (!s || s.phase !== 'lobby') return null;
+/** Your seat's buttons and the Deal button: under the table on desktop, inside the sheet on phones. */
+function LobbyActions({ s }: { s: Snapshot }) {
   const host = s.host === s.you;
   const mine = s.mySeat;
   const south = s.seats[mine ?? 0];
@@ -315,30 +363,33 @@ export function LobbyBottom() {
   const unready = s.seats.filter(x => x.kind === 'human' && !x.ready).map(x => (x.id === s.you ? 'you' : x.name));
   const why = !filled ? 'Fill all four chairs (add bots for empty ones)' : unready.length ? `Waiting for ${unready.join(', ')} to lift a teacup` : null;
   return (
-    <div className="lobby-bottom">
+    <div className="lobby-actions">
       {mine === null && south.kind === 'empty' && (
-        <button className="btn" onClick={() => { Sound.tap(); net.send({ type: 'sit', seat: 0 }); }}>Sit in this chair</button>
-      )}
-      {mine === null && south.kind === 'empty' && host && (
-        <button className="btn small quiet" onClick={() => net.send({ type: 'addBot', seat: 0 })}>Add a bot here</button>
+        <div className="lobby-row">
+          <button className="btn" onClick={() => { Sound.tap(); net.send({ type: 'sit', seat: 0 }); }}>Sit in this chair</button>
+          {host && <button className="btn small quiet" onClick={() => net.send({ type: 'addBot', seat: 0 })}>Add a bot here</button>}
+        </div>
       )}
       {mine !== null && (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div className="lobby-row">
           <button className="btn cupbtn" onClick={() => { Sound.clink(); net.send({ type: 'ready', ready: !south.ready }); }}>
             {Icon.cup} {south.ready ? 'Teacup lifted' : 'Lift your teacup'}
           </button>
           <button className="btn small quiet" onClick={() => net.send({ type: 'stand' })}>Stand up</button>
         </div>
       )}
-      {host && (
-        <>
-          <button className="btn" disabled={!!why} onClick={() => { Sound.riffle(); net.send({ type: 'deal' }); }}>Deal the cards</button>
-          {why && <div className="paper" style={{ padding: '5px 12px', font: '700 18px/1.2 Caveat', transform: 'rotate(-1deg)' }}>{why}</div>}
-        </>
-      )}
-      {!host && <div className="paper" style={{ padding: '5px 12px', font: '700 18px/1.2 Caveat' }}>The host deals once everyone’s teacup is up.</div>}
+      {host && <button className="btn deal" disabled={!!why} onClick={() => { Sound.riffle(); net.send({ type: 'deal' }); }}>Deal the cards</button>}
+      {host && why && <div className="lobby-why paper">{why}</div>}
+      {!host && <div className="lobby-why paper">The host deals once everyone’s teacup is up.</div>}
     </div>
   );
+}
+
+export function LobbyBottom() {
+  const s = useStore(x => x.snap);
+  const narrow = useNarrow();
+  if (!s || s.phase !== 'lobby' || narrow) return null;
+  return <div className="lobby-bottom"><LobbyActions s={s} /></div>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -527,7 +578,7 @@ export function Letterbox() {
 
 export function Notes() {
   const notes = useStore(x => x.notes);
-  return <div className="notes">{notes.map(n => <div key={n.id} className={`pnote paper ${n.kind}`}>{n.text}</div>)}</div>;
+  return <div className="notes" aria-live="polite">{notes.map(n => <div key={n.id} className={`pnote paper ${n.kind}`}>{n.text}</div>)}</div>;
 }
 
 export function Confetti() {
