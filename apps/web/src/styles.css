@@ -20,6 +20,8 @@ input { font: inherit; color: inherit }
 .ia, #hud button, #hud input, #hud .ia * { pointer-events: auto }
 .caveat { font-family: Caveat, cursive; font-weight: 700 }
 .fraunces { font-family: Fraunces, Georgia, serif; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 96 }
+/* ranks and bid levels: Fraunces' flat-topped 3 reads as a 5 (DESIGN.md §5.1) */
+.num { font-family: Figtree, ui-rounded, system-ui, sans-serif; font-weight: 800; font-variation-settings: normal; font-variant-numeric: lining-nums }
 .suit { display: inline-block; width: .8em; height: .8em; vertical-align: -.06em }
 .suit.red { color: var(--suit-red) } .suit.black { color: var(--suit-black) }
 .nt { font-size: .8em; letter-spacing: .02em }

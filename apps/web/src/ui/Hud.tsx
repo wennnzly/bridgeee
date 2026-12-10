@@ -5,7 +5,7 @@ import { store, useStore, note } from '../lib/store';
 import { net } from '../net/connection';
 import { director } from '../three/director';
 import { Sound } from '../sound';
-import { BidText, CardText, Icon, Portrait, Strain, Suit, Tally, seatName, useCountdown } from './bits';
+import { BidText, CardText, Icon, Num, Portrait, Strain, Suit, Tally, seatName, useCountdown } from './bits';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -28,7 +28,7 @@ export function TopLeft() {
         <i className="screw s1" /><i className="screw s2" /><i className="screw s3" /><i className="screw s4" />
         <div className="label">Board {b.number} of {s.settings.boards}{b.phase === 'auction' ? ' · bidding' : b.phase === 'call' ? ' · calling' : ''}</div>
         {k ? (
-          <div className="contract">{k.level}<Strain s={k.strain} /></div>
+          <div className="contract"><Num>{k.level}</Num><Strain s={k.strain} /></div>
         ) : (
           <div className="contract pending">{high ? <><span style={{ marginRight: '.3em' }}>High bid</span><BidText bid={high.bid} /></> : b.phase === 'wash' ? 'Sorting cards…' : 'No bids yet'}</div>
         )}

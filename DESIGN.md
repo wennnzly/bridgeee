@@ -130,7 +130,7 @@ Once night arrives, the light stays at night. A new session or room restart star
 | Display (titles, contract reveal, results) | **Fraunces** | `opsz` 72–144, `SOFT` 100, `WONK` 1, weight 600–800 |
 | UI / body | **Figtree** | weight 400 / 600 / 700, `font-variant-numeric: tabular-nums` for scores |
 | Handwritten (scorepad, auction notes, emote bubbles) | **Caveat** | weight 500–700 |
-| Card indices | **Fraunces** | weight 800, `SOFT` 50, `opsz` 144 |
+| Card indices | **Fraunces** for A/K/Q/J, **Figtree** for 2–10 | weight 800. Fraunces' flat-topped 3 is near-identical to its 5 at hand size (seen in UAT), so every numeral that identifies a card or bid (corner indices, bid cards, bidding box, auction, contract) uses Figtree 800 |
 
 ### 5.2 Scale (px)
 `12 · 14 · 16 · 20 · 24 · 32 · 48 · 64 · 96` (96 is only for cinematic title cards like the contract reveal)
@@ -153,7 +153,7 @@ Custom inline SVG, **1.75px ink-line strokes with rounded caps**, slightly imper
 - Faint paper grain on the face, and a very soft inner vignette at the edges
 
 ### 6.2 Face design
-- **Corner indices:** big and bold (Fraunces 800). Rank sits above the suit symbol in both top-left and bottom-right. **Indices are the #1 legibility priority**: on the smallest supported screen (360×640), a fanned hand card's index must render at **≥ 14 CSS px**
+- **Corner indices:** big and bold (weight 800; digits in Figtree, letters in Fraunces, see §5.1). Rank sits above the suit symbol in both top-left and bottom-right. **Indices are the #1 legibility priority**: on the smallest supported screen (360×640), a fanned hand card's index must render at **≥ 14 CSS px**
 - **Pip cards:** classic pip layouts with suit symbols drawn as **slightly hand-inked shapes** (subtle wobble, not vector-perfect)
 - **Court cards (J/Q/K):** original illustrated **cozy-animal court figures** in the house style (a regal badger king, a fox queen, a hedgehog knave, etc.). Use a simple flat-painted look with 2–3 tones per suit. Each suit's court shares a color motif
 - **Aces:** a large central suit symbol, with the A♠ getting an ornamental botanical wreath

@@ -18,12 +18,20 @@ export const SUIT_WORD: Record<string, string> = { C: 'clubs', D: 'diamonds', H:
 export function Strain({ s }: { s: string }) {
   return s === 'NT' ? <span className="nt">NT</span> : <Suit s={s} />;
 }
+/** Ranks and bid levels as digits. Fraunces' flat-topped 3 reads as a 5, so numerals use Figtree (DESIGN.md §5.1). */
+export function Num({ children }: { children: React.ReactNode }) {
+  return <span className="num">{children}</span>;
+}
+/** A card rank: digits in Figtree, A/K/Q/J left in the surrounding Fraunces. */
+export function Rank({ r }: { r: number }) {
+  return r <= 10 ? <Num>{r}</Num> : <>{rankLabel(r)}</>;
+}
 export function BidText({ bid }: { bid: Bid | null }) {
   if (!bid) return <>Pass</>;
-  return <span aria-label={`${bid.level} ${SUIT_WORD[bid.strain]}`}>{bid.level}<Strain s={bid.strain} /></span>;
+  return <span aria-label={`${bid.level} ${SUIT_WORD[bid.strain]}`}><Num>{bid.level}</Num><Strain s={bid.strain} /></span>;
 }
 export function CardText({ c }: { c: string }) {
-  return <span aria-label={c}>{rankLabel(rankOf(c))}<Suit s={suitOf(c)} /></span>;
+  return <span aria-label={c}><Rank r={rankOf(c)} /><Suit s={suitOf(c)} /></span>;
 }
 export function Portrait({ animal, bot, crown, size = 26 }: { animal: Animal; bot?: boolean; crown?: boolean; size?: number }) {
   return <img src={portraitURL(animal, { bobble: bot ? P.terracotta : null, crown })} width={size} height={size} alt="" draggable={false} />;
