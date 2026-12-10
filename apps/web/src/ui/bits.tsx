@@ -67,7 +67,8 @@ export function Tally({ n }: { n: number }) {
   for (let g = 0; g < groups; g++) { for (let i = 0; i < 4; i++) { idx++; L(x + i * 6 + j(idx), 4 + j(idx + 1), x + i * 6 + j(idx + 2), 22 + j(idx + 3)); } L(x - 3, 19, x + 22, 6); x += 34; }
   for (let i = 0; i < rem; i++) { idx++; L(x + i * 6 + j(idx), 4 + j(idx + 1), x + i * 6 + j(idx + 2), 22 + j(idx + 3)); }
   const w = x + rem * 6 + 4;
-  return <svg width={w} height={26} viewBox={`0 0 ${w} 26`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d={lines.join(' ')} /></svg>;
+  // when squeezed for space the marks compress sideways only, keeping their height and stroke weight
+  return <svg width={w} height={26} viewBox={`0 0 ${w} 26`} preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d={lines.join(' ')} vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 /** Live-updating seconds from a snapshot's ms value. */

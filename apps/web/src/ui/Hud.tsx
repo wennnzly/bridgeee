@@ -53,6 +53,7 @@ export function TopLeft() {
 function TallyTag({ s }: { s: Snapshot }) {
   const b = s.board!, k = b.contract!, tg = targets(k.level);
   const role = s.me?.role;
+  const mine = s.mySeat !== null ? b.tricksWon[s.mySeat] : 0;
   if (b.revealed && b.sideTricks) {
     const mineBid = role === 'bidder' || role === 'partner';
     const rows = [
@@ -68,17 +69,19 @@ function TallyTag({ s }: { s: Snapshot }) {
             <span className="of">{r.n}/{r.of}</span>
           </div>
         ))}
+        {/* phones hide your nameplate (it would sit on your hand), so on phones your own count shows here */}
+        {role && <div className="mine-row">You’ve taken <b>{mine}</b></div>}
       </div>
     );
   }
-  const mine = s.mySeat !== null ? b.tricksWon[s.mySeat] : 0;
   const need = role === 'defender' ? tg.def : tg.bid;
   return (
     <div className="tally paper">
       <div className="need">
         {role ? <>Your side needs <b>{need}</b> tricks</> : <>{seatName(s, k.bidder)}’s side needs <b>{tg.bid}</b></>}
         <br />
-        <span className="more">{role && <>You’ve taken {mine}. </>}Sides stay secret until the <b>{b.called && <CardText c={b.called} />}</b> is played.</span>
+        {role && <span className="mine">You’ve taken <b>{mine}</b>. </span>}
+        <span className="more">Sides stay secret until the <b>{b.called && <CardText c={b.called} />}</b> is played.</span>
       </div>
     </div>
   );
