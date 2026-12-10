@@ -7,7 +7,7 @@ import {
   type Card, type ClientEvent, type Seat, type Snapshot, cardLabel, rankOf, suitOf, SUIT_SYMBOL, targets,
 } from '@bridgeee/engine';
 import { FELT_Y, SOFT, V3, camera, initRenderer, isTouch, light, MAX_FPS, quatTable, renderer, scene, toon, mesh } from './core';
-import { BACK_MAT, CARD_W, TS, allCards, backMesh, disposeCard, initCardMats, makeBidCard, makeCard, type CardObj } from './cards';
+import { BACK_MAT, CARD_H, CARD_W, TS, allCards, backMesh, disposeCard, initCardMats, makeBidCard, makeCard, type CardObj } from './cards';
 import { SPECTATOR_SPOTS, buildRoom, catWake, cups, cushions, setTime, setTimeNow, turnPool, updateRoom } from './room';
 import {
   type Puppet, type Rel, type Spectator, buildPuppet, buildSpectator, crown, disposePuppet, disposeSpectator, hopIn, setFan,
@@ -121,30 +121,66 @@ function setCine(on: boolean) {
 /* Your hand: a camera-attached fan                                     */
 /* ------------------------------------------------------------------ */
 const HAND_DIST = 0.58;
-const fanStep = () => THREE.MathUtils.degToRad(portrait() ? 3.1 : 4.7);
+const FAN_R = 0.42, HAND_Y = 0.064;
+/** How much the card under a dragging finger is enlarged. */
+const PEEK_SCALE = 1.45, PEEK_Z = 0.06;
+/** Portrait (phones): each card shows at least this share of its width, enough for the corner index. */
+const PHONE_STRIP = 0.27;
+/** Portrait: widest gap between neighbouring cards, in hand units (the old 3.1° fan). */
+const PHONE_MAX_GAP = FAN_R * THREE.MathUtils.degToRad(3.1);
+/** Height of a lifted card's top above the hand's centre line, per unit of scale: centre offset,
+ *  half a card, the hover/legal lift, and a little slack for the hover zoom. */
+const HAND_TOP = HAND_Y + CARD_H / 2 + 0.027 + 0.004;
+/** The hand's size and fan angle. Desktop keeps the original layout. On phones the cards are as big as
+ *  the screen allows: 13 must fit across with every index showing, and a lifted card must stay below
+ *  the prompt (bottom: 25vh). As cards are played, the width limit relaxes and the hand grows. */
+const handFit = { s: 0.8, step: THREE.MathUtils.degToRad(4.7), y: -0.25, halfW: 0.3 };
 function layoutHandGroup() {
   const halfH = HAND_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), halfW = halfH * camera.aspect;
-  const R = 0.42, n = 13, fanW = 2 * R * Math.sin(((n - 1) / 2) * fanStep()) + CARD_W + 0.02;
-  const s = clamp((2 * halfW * 0.9) / fanW, 0.55, 0.86);
-  hand.group.scale.setScalar(s);
-  hand.group.position.set(0, -halfH + 0.064 * s, -HAND_DIST); hand.group.rotation.x = -0.1;
+  if (!portrait()) {
+    const step = THREE.MathUtils.degToRad(4.7), n = 13, fanW = 2 * FAN_R * Math.sin(((n - 1) / 2) * step) + CARD_W + 0.02;
+    handFit.s = clamp((2 * halfW * 0.9) / fanW, 0.55, 0.86); handFit.step = step;
+  } else {
+    const n = Math.max(hand.cards.length, 1), avail = 2 * halfW * 0.96;
+    const sWide = avail / (CARD_W * (1 + (n - 1) * PHONE_STRIP));
+    const sTall = (0.5 * halfH * 0.94) / HAND_TOP; // 25vh of the 2*halfH screen, with a small gap
+    const s = Math.min(sWide, sTall);
+    const gap = n > 1 ? Math.min(PHONE_MAX_GAP, (avail / s - CARD_W) / (n - 1)) : 0;
+    handFit.s = s; handFit.step = gap / FAN_R;
+  }
+  hand.group.rotation.x = -0.1;
+  hand.group.position.z = -HAND_DIST;
+  handFit.y = -halfH; handFit.halfW = halfW;
 }
 function layoutHand() {
-  const n = hand.cards.length, R = 0.42, step = fanStep();
-  hand.cards.forEach((m, i) => { const a = (i - (n - 1) / 2) * step; m.userData.home = { x: R * Math.sin(a), y: R * Math.cos(a) - R, z: i * 0.0012, rz: -a }; });
+  layoutHandGroup();
+  const n = hand.cards.length, step = handFit.step;
+  hand.cards.forEach((m, i) => { const a = (i - (n - 1) / 2) * step; m.userData.home = { x: FAN_R * Math.sin(a), y: FAN_R * Math.cos(a) - FAN_R, z: i * 0.0012, rz: -a }; });
 }
 function updateHand(dt: number) {
+  // ease to the fitted size, so the hand grows smoothly as cards are played instead of jumping
+  const gs = damp(hand.group.scale.x, handFit.s, 8, dt);
+  hand.group.scale.setScalar(gs);
+  hand.group.position.y = handFit.y + HAND_Y * gs;
   const sel = selectedIdx;
   hand.cards.forEach((m, i) => {
     const h = m.userData.home; if (!h || m.userData.flying) return;
     const hov = i === hoverIdx || i === sel || m.userData.card === pendingPlay; let spread = 0;
     const focus = hoverIdx >= 0 ? hoverIdx : sel;
     if (focus >= 0 && i !== focus) { const d = i - focus; spread = (Math.sign(d) * 0.011) / Math.abs(d); }
-    const lift = (hov ? 0.02 : 0) + (m.userData.legal ? 0.007 : 0) + (m.userData.card === pendingPlay ? 0.02 : 0);
-    const tx = h.x + spread - Math.sin(h.rz) * lift, ty = h.y + Math.cos(h.rz) * lift, tz = h.z + (hov ? 0.03 : 0);
+    const peek = scrub.on && scrub.moved && i === hoverIdx; // the card under a dragging finger
+    const lift = (hov ? 0.02 : 0) + (m.userData.legal ? 0.007 : 0) + (m.userData.card === pendingPlay ? 0.02 : 0) + (peek ? 0.05 : 0);
+    let tx = h.x + spread - Math.sin(h.rz) * lift;
+    if (peek) {
+      // keep it on screen. It sits nearer the camera than the hand plane, so perspective widens it: shrink the limit to match.
+      const depth = HAND_DIST - (h.z + PEEK_Z) * gs, visHalfW = handFit.halfW * (depth / HAND_DIST);
+      const lim = visHalfW / gs - (PEEK_SCALE * CARD_W) / 2 - 0.006;
+      tx = clamp(tx, -lim, lim);
+    }
+    const ty = h.y + Math.cos(h.rz) * lift, tz = h.z + (peek ? PEEK_Z : hov ? 0.03 : 0);
     m.position.set(damp(m.position.x, tx, 16, dt), damp(m.position.y, ty, 16, dt), damp(m.position.z, tz, 16, dt));
-    m.rotation.set(0, 0, damp(m.rotation.z, h.rz, 16, dt));
-    m.scale.setScalar(damp(m.scale.x, hov ? 1.07 : 1, 16, dt));
+    m.rotation.set(0, 0, damp(m.rotation.z, peek ? 0 : h.rz, 16, dt)); // the peeked card turns upright
+    m.scale.setScalar(damp(m.scale.x, peek ? PEEK_SCALE : hov ? 1.07 : 1, 16, dt));
   });
 }
 function updateCardMats(t: number) {
@@ -429,9 +465,8 @@ function sync(s: Snapshot) {
       }
       if (b.contract && b.called) easel = makeEasel(b.contract.bidder, b.called);
       for (const p of b.trick) {
-        const m = makeCard(p.card); m.scale.setScalar(TS);
-        const [tx, tz] = TRICK[relOf(p.seat)];
-        m.position.set(tx, FELT_Y + 0.0012 + trickCards.length * 0.0005, tz); m.quaternion.copy(quatTable(rand(-0.07, 0.07)));
+        const m = makeCard(p.card);
+        const tp = trickPose(relOf(p.seat), trickCards.length); m.position.copy(tp.pos); m.quaternion.copy(tp.quat); m.scale.setScalar(tp.scale);
         scene.add(m); trickCards.push({ seat: p.seat, card: p.card, m });
       }
       b.tricksWon.forEach((n, seat) => { for (let k = 0; k < n; k++) placePile(seat as Seat, k); });
@@ -560,6 +595,25 @@ async function contractReveal(s: Snapshot) {
   setCine(false);
 }
 
+/** Trick cards stand partway up toward your camera so they read face-on, not foreshortened flat on the felt.
+ *  The angle comes from your camera (steeper on phones), the bottom edge rests on the felt, and the
+ *  compass positions stay, so you can still see who played what. */
+const TRICK_TILT = 0.75; // fraction of the way from lying flat to facing the camera square-on
+/** Trick cards are drawn larger than other table cards, most on phones where the table is further away;
+ *  their compass spots spread by the same factor so they don't overlap. */
+const trickSize = () => (portrait() ? 1.45 : 1.12);
+function trickPose(rel: number, i: number) {
+  const k = trickSize(), scale = TS * k;
+  const tx = TRICK[rel][0] * k, tz = TRICK[rel][1] * k;
+  const cam = poses().play.pos;
+  const elev = Math.atan2(cam.y - FELT_Y, cam.z - tz);          // how high the camera sits, seen from this card
+  const tilt = TRICK_TILT * (Math.PI / 2 - elev);
+  const lift = (CARD_H * scale / 2) * Math.sin(tilt);             // keep the bottom edge on the felt
+  const pos = new V3(tx, FELT_Y + 0.0012 + i * 0.0005 + lift, tz);
+  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + tilt, 0, rand(-0.05, 0.05)));
+  return { pos, quat, scale };
+}
+
 async function playCard(s: Snapshot, seat: Seat, card: Card, broke: boolean) {
   const rel = relOf(seat);
   let m: CardObj | null = null;
@@ -572,9 +626,9 @@ async function playCard(s: Snapshot, seat: Seat, card: Card, broke: boolean) {
     if (p) { setFan(p, Math.max(0, p.fanCount - 1)); p.lean = 1; }
   }
   if (pendingPlay === card) pendingPlay = null;
-  const [tx, tz] = TRICK[rel], to = new V3(tx, FELT_Y + 0.0012 + trickCards.length * 0.0005, tz);
+  const tp = trickPose(rel, trickCards.length), to = tp.pos;
   trickCards.push({ seat, card, m });
-  await fly(m, to, quatTable(rand(-0.07, 0.07)), { dur: 0.42, arc: 0.07, toScale: TS });
+  await fly(m, to, tp.quat, { dur: 0.42, arc: 0.07, toScale: tp.scale });
   Sound.thud(); puff(to);
   if (broke) { puff(to, P.mustard); Sound.click(); }
   void s;
@@ -795,9 +849,8 @@ function reconcileTable(s: Snapshot) {
     console.warn('reconciling table');
     trickCards.forEach(t => disposeCard(t.m)); trickCards = [];
     for (const p of b.trick) {
-      const m = makeCard(p.card); m.scale.setScalar(TS);
-      const [tx, tz] = TRICK[relOf(p.seat)];
-      m.position.set(tx, FELT_Y + 0.0012 + trickCards.length * 0.0005, tz); m.quaternion.copy(quatTable(0));
+      const m = makeCard(p.card);
+      const tp = trickPose(relOf(p.seat), trickCards.length); m.position.copy(tp.pos); m.quaternion.copy(tp.quat); m.scale.setScalar(tp.scale);
       scene.add(m); trickCards.push({ seat: p.seat, card: p.card, m });
     }
     piles.forEach((p, seat) => { p.forEach(o => o.parent?.remove(o)); p.length = 0; for (let k = 0; k < b.tricksWon[seat]; k++) placePile(seat as Seat, k); });
@@ -850,6 +903,25 @@ function pickHand() {
   const hits = ray.intersectObjects(hand.cards.map(m => m.userData.front), false);
   return hits.length ? hand.cards.indexOf(hits[0].object.userData.group) : -1;
 }
+/** Touch scrubbing: press on your hand and slide; the card under your finger pops up, enlarged and raised
+ *  above your thumb. Letting go selects it (never plays it); tap it again to play. */
+const scrub = { on: false, moved: false, x0: 0, y0: 0, id: -1 };
+const SCRUB_SLOP = 8; // px before a press counts as a drag rather than a tap
+/** While dragging, the enlarged card rises into the prompt's space; fade the prompt so it doesn't cover it. */
+function setScrubbing(on: boolean) { document.body.classList.toggle('scrubbing', on); }
+/** The card whose resting spot is nearest the finger, left to right. Uses positions, not hit tests,
+ *  so the enlarged card can't stay stuck under the finger. */
+const projP = new V3();
+function pickHandByX(clientX: number) {
+  let best = -1, bestD = Infinity;
+  hand.cards.forEach((m, i) => {
+    const h = m.userData.home; if (!h) return;
+    projP.set(h.x, h.y, h.z); hand.group.localToWorld(projP); projP.project(camera);
+    const d = Math.abs((projP.x * 0.5 + 0.5) * innerWidth - clientX);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return best;
+}
 function illegalReason(card: Card): string | null {
   const s = store.get().snap; const b = s?.board; const me = s?.me;
   if (!b || !me || !me.legalPlays.length) return null;
@@ -864,9 +936,26 @@ function canPlayNow() {
   return !!s.snap?.me?.legalPlays.length && !s.busy && !cineActive && !pendingPlay;
 }
 function attachInput(canvas: HTMLCanvasElement) {
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || cineActive || mode !== 'table') return;
+    pointerType = e.pointerType; ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    if (pickHand() < 0) return;
+    Object.assign(scrub, { on: true, moved: false, x0: e.clientX, y0: e.clientY, id: e.pointerId });
+    setScrubbing(false);
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* not supported */ }
+  });
+  canvas.addEventListener('pointercancel', e => { if (scrub.on && e.pointerId === scrub.id) { scrub.on = false; hoverIdx = -1; setScrubbing(false); } });
   canvas.addEventListener('pointermove', e => {
     pointerType = e.pointerType; ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     parallaxTarget.set(ndc.x, ndc.y);
+    if (scrub.on && e.pointerId === scrub.id) {
+      if (!scrub.moved && Math.hypot(e.clientX - scrub.x0, e.clientY - scrub.y0) > SCRUB_SLOP) { scrub.moved = true; setScrubbing(true); }
+      if (scrub.moved) {
+        const i = pickHandByX(e.clientX);
+        if (i >= 0 && i !== hoverIdx) { hoverIdx = i; Sound.tap(); }
+      }
+      return;
+    }
     if (pointerType === 'mouse') {
       hoverIdx = cineActive ? -1 : pickHand();
       canvas.style.cursor = hoverIdx >= 0 && hand.cards[hoverIdx]?.userData.legal ? 'pointer' : 'default';
@@ -875,6 +964,17 @@ function attachInput(canvas: HTMLCanvasElement) {
   canvas.addEventListener('pointerleave', () => { if (pointerType === 'mouse') hoverIdx = -1; });
   window.addEventListener('pointerdown', () => { Sound.init(); if (cineActive) time.scale = 8; });
   canvas.addEventListener('pointerup', e => {
+    if (scrub.on && e.pointerId === scrub.id) {
+      scrub.on = false; setScrubbing(false);
+      if (scrub.moved) {
+        // a drag only chooses a card; tap it again to play. A card you can't play says why instead.
+        const i = hoverIdx; hoverIdx = -1;
+        const why = i >= 0 ? illegalReason(hand.cards[i].userData.card) : null;
+        if (why) { hooks.onIllegal(why); selectedIdx = -1; }
+        else if (i >= 0) selectedIdx = i;
+        return;
+      }
+    }
     if (cineActive || mode !== 'table') return;
     pointerType = e.pointerType; ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     const idx = pickHand();
