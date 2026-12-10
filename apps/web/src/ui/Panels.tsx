@@ -19,11 +19,21 @@ export function BiddingBox() {
   const ok = useStore(live);
   const [sel, setSel] = useState<string | null>(null);
   const [hintOn, setHintOn] = useState(false);
+  // tuck the box away to look at your hand; it slides back up on each new turn
+  const [tucked, setTucked] = useState(false);
   const legal = s?.me?.legalBids;
   const key = (b: Bid | null) => (b ? `${b.level}${b.strain}` : 'P');
   const hint = useMemo(() => (s?.board && s.me && legal ? bidHint({ auction: s.board.auction } as never, s.me.hand) : null), [s?.board?.auction.length, !!legal]);
-  useEffect(() => { setSel(null); setHintOn(false); }, [s?.board?.auction.length, s?.board?.number]);
+  useEffect(() => { setSel(null); setHintOn(false); setTucked(false); }, [s?.board?.auction.length, s?.board?.number]);
   if (!s || !legal || !ok || !s.board) return null;
+  const toggle = () => { setTucked(t => !t); Sound.tap(); };
+  if (tucked) {
+    return (
+      <button className="bidbox-tab ia" onClick={toggle} aria-expanded={false} aria-label="Show bidding box">
+        {Icon.up}Show bids{sel && <span className="picked">{sel === 'P' ? 'Pass' : <BidText bid={{ level: +sel[0], strain: sel.slice(1) as Bid['strain'] }} />}</span>}
+      </button>
+    );
+  }
   const legalSet = new Set(legal.map(key));
   const minRank = legal.length ? bidRank(legal[0]) : 99;
   const shown = ALL_BIDS.filter(b => bidRank(b) >= Math.max(0, minRank - (minRank % 5)));
@@ -42,9 +52,12 @@ export function BiddingBox() {
     <div className="bidbox ia" role="group" aria-label="Bidding box">
       <div className="head">
         <b>Your bid</b>
-        {s.settings.aids && hint && (
-          <button className={`bulb ${hintOn ? 'on' : ''}`} onClick={() => { setHintOn(h => !h); Sound.tap(); }} aria-pressed={hintOn}>{Icon.bulb}hint</button>
-        )}
+        <div className="tools">
+          {s.settings.aids && hint && (
+            <button className={`bulb ${hintOn ? 'on' : ''}`} onClick={() => { setHintOn(h => !h); Sound.tap(); }} aria-pressed={hintOn}>{Icon.bulb}hint</button>
+          )}
+          <button className="bulb" onClick={toggle} aria-expanded={true} aria-label="Hide bidding box to see your hand">{Icon.down}hide</button>
+        </div>
       </div>
       <div className="bidgrid">
         {shown.map(b => {

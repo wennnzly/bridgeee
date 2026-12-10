@@ -213,6 +213,16 @@ svg.ink { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linecap: ro
 .bidbox .head .bulb { display: inline-flex; align-items: center; gap: 6px; font: 700 18px/1 Caveat; color: #F6DDB0; padding: 4px 8px; border-radius: 8px }
 .bidbox .head .bulb svg { width: 20px; height: 20px; stroke: #F6DDB0 }
 .bidbox .head .bulb.on { background: rgba(246, 221, 176, .2) }
+.bidbox .head .tools { display: flex; gap: 4px; align-items: center }
+.bidbox-tab { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 2px); transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px 9px; border-radius: 12px;
+  font: 700 21px/1 Caveat; color: #F6DDB0; white-space: nowrap;
+  background: linear-gradient(180deg, #9A6440, #7A4B2E 55%, #6A3F25); box-shadow: inset 0 2px 0 rgba(255, 220, 170, .3), inset 0 -3px 0 rgba(40, 20, 10, .35), 0 0 0 2px var(--ink), 0 8px 18px rgba(59, 47, 47, .35);
+  animation: slideup .35s var(--ease-out); transition: transform .12s var(--ease-out) }
+.bidbox-tab:hover { transform: translate(-50%, -2px) }
+.bidbox-tab svg.ink { width: 20px; height: 20px; stroke: #F6DDB0 }
+.bidbox-tab .picked { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; padding: 3px 7px; border-radius: 5px; background: var(--paper); color: var(--ink); font: 800 16px/1 Fraunces, Georgia, serif; box-shadow: 0 2px 0 rgba(40, 20, 10, .45) }
+.bidbox-tab .picked .nt { font: 800 11px/1 Figtree }
+.bidbox-tab .picked .suit { width: 13px; height: 13px }
 .bidgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-height: 38vh; overflow-y: auto; padding: 2px }
 .bidcard { position: relative; height: 40px; border-radius: 6px; background: var(--paper); display: flex; align-items: center; justify-content: center; gap: 2px; font: 800 19px/1 Fraunces, Georgia, serif; box-shadow: 0 2px 0 rgba(40, 20, 10, .45); transition: transform .12s var(--ease-out), background .12s, opacity .2s }
 .bidcard .suit { width: 15px; height: 15px }

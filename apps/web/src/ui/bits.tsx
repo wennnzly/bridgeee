@@ -43,6 +43,8 @@ export const Icon = {
   flag: I(<><path d="M6 20.5v-16M6 4.5h10l-2 3.5 2 3.5H6" /></>),
   sand: <svg className="sand" viewBox="0 0 14 18" fill="none" stroke={P.terracotta} strokeWidth="1.6" strokeLinecap="round"><path d="M2 1.5h10M2 16.5h10M3 1.5c0 4 4 5 4 7.5S3 12.5 3 16.5M11 1.5c0 4-4 5-4 7.5s4 3.5 4 7.5" /><path d="M5 15h4" /></svg>,
   edit: I(<><path d="M4 20h4L19 9l-4-4L4 16z" /></>),
+  down: I(<path d="M6 9.5l6 6 6-6" />),
+  up: I(<path d="M6 14.5l6-6 6 6" />),
 };
 
 /** Hand-drawn tally marks, grouped in fives. */
