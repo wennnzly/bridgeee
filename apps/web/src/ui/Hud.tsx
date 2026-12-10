@@ -1,13 +1,13 @@
 /** Always-on table HUD: plaque, tally, luggage tag, auction slip, nameplates, your chip, prompt (DESIGN.md §8). */
 import { useEffect, useRef, useState } from 'react';
-import { BID_MEANING, EMOTES, PARTNER_EMOTES, type EmoteId, type Seat, type Snapshot, targets } from '@bridgeee/engine';
+import { BID_MEANING, EMOTES, PARTNER_EMOTES, type EmoteId, type Seat, type Snapshot, suitOf, targets } from '@bridgeee/engine';
 import { store, useStore } from '../lib/store';
 import { invite } from '../lib/invite';
 import { useNarrow } from '../lib/narrow';
 import { net } from '../net/connection';
 import { director } from '../three/director';
 import { Sound } from '../sound';
-import { BidText, CardText, Icon, Num, Portrait, Strain, Suit, Tally, seatName, useCountdown } from './bits';
+import { BidText, CardText, Icon, Num, Portrait, SUIT_WORD, Strain, Suit, Tally, seatName, useCountdown } from './bits';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -381,7 +381,16 @@ export function Prompt() {
   if (illegal && Date.now() - illegal.at < 2000) html = <b>{illegal.text}</b>;
   else if (me?.legalPlays.length) {
     const first = b.trick.length === 0 && b.tricksWon.every(n => n === 0);
-    html = first ? <>Your <b>opening lead</b>, pick a card</> : b.trick.length === 0 ? <>Your <b>lead</b></> : <>Your turn, <b>follow suit</b> if you can</>;
+    if (first) html = <>Your <b>opening lead</b>, pick a card</>;
+    else if (b.trick.length === 0) html = <>Your <b>lead</b></>;
+    else {
+      // name the led suit with its icon, so nobody has to squint at the trick to see what to follow
+      const led = suitOf(b.trick[0].card);
+      const canFollow = me.hand.some(c => suitOf(c) === led);
+      html = canFollow
+        ? <>Your turn, follow <Suit s={led} /><b>{SUIT_WORD[led]}</b></>
+        : <>No <Suit s={led} />{SUIT_WORD[led]}, <b>play any card</b></>;
+    }
   } else if (b.phase === 'call' && b.contract && b.turn !== s.mySeat) html = <>{seatName(s, b.contract.bidder)} is choosing a partner card…</>;
   else if (b.washing && !me?.washOffer) html = <>Sorting cards…</>;
   if (!html) return null;

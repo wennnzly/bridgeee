@@ -207,6 +207,7 @@ svg.ink { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linecap: ro
 .prompt { position: absolute; left: 50%; bottom: 25vh; transform: translate(-50%, 10px) rotate(-1deg); padding: 8px 18px 9px; font: 700 25px/1 Caveat; opacity: 0; transition: opacity .3s, transform .4s var(--ease-out); white-space: nowrap }
 .prompt.show { opacity: 1; transform: translate(-50%, 0) rotate(-1deg) }
 .prompt b { color: var(--terracotta); font-weight: 700 }
+.prompt .suit { width: 21px; height: 21px; margin: 0 3px 0 4px; vertical-align: -2px }
 .prompt .timer { display: inline-block; margin-left: 8px; color: var(--terracotta) }
 
 /* ---------- bidding box ---------- */
