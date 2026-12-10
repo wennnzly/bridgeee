@@ -6,6 +6,12 @@ import { P, hexA } from './util';
 
 export const V3 = THREE.Vector3;
 export const isTouch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+/** `?hq` restores the old uncapped settings (2x pixels on desktop, render every display frame) for comparison. */
+const HQ = typeof location !== 'undefined' && new URLSearchParams(location.search).has('hq');
+/** Frame-rate cap: 120/144 Hz screens otherwise redraw the whole room 2-2.4x as often for no visible gain. 0 = uncapped. */
+export const MAX_FPS = HQ ? 0 : 60;
+/** Pixel-density cap: 1.5x is hard to tell from 2x in this painterly style and draws ~44% fewer pixels. */
+const MAX_DPR = HQ && !isTouch ? 2 : 1.5;
 
 export let renderer: THREE.WebGLRenderer;
 export const scene = new THREE.Scene();
@@ -15,7 +21,7 @@ let maxAniso = 4;
 
 export function initRenderer(canvas: HTMLCanvasElement) {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: new URLSearchParams(location.search).has('shots') });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;

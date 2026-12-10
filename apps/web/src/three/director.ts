@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {
   type Card, type ClientEvent, type Seat, type Snapshot, cardLabel, rankOf, suitOf, SUIT_SYMBOL, targets,
 } from '@bridgeee/engine';
-import { FELT_Y, SOFT, V3, camera, initRenderer, isTouch, light, quatTable, renderer, scene, toon, mesh } from './core';
+import { FELT_Y, SOFT, V3, camera, initRenderer, isTouch, light, MAX_FPS, quatTable, renderer, scene, toon, mesh } from './core';
 import { BACK_MAT, CARD_W, TS, allCards, backMesh, disposeCard, initCardMats, makeBidCard, makeCard, type CardObj } from './cards';
 import { SPECTATOR_SPOTS, buildRoom, catWake, cups, cushions, setTime, setTimeNow, turnPool, updateRoom } from './room';
 import {
@@ -926,7 +926,15 @@ function updateTurn(t: number, dt: number) {
   mat.opacity = damp(mat.opacity, turnSeat !== null ? 0.42 + Math.sin(t * 2.2) * 0.08 : 0, 5, dt);
 }
 const clock = new THREE.Clock(); let elapsed = 0;
-function frame() {
+const FRAME_MS = MAX_FPS ? 1000 / MAX_FPS : 0;
+let lastFrame = -Infinity;
+function frame(now = performance.now()) {
+  if (FRAME_MS) {
+    // skip display frames until a 60 fps slot is due; 2ms slack absorbs vsync jitter
+    const gap = now - lastFrame;
+    if (gap < FRAME_MS - 2) { requestAnimationFrame(frame); return; }
+    lastFrame = gap < FRAME_MS * 2 ? lastFrame + FRAME_MS : now;
+  }
   const rdt = Math.min(clock.getDelta(), 0.05); elapsed += rdt;
   updateTweens(rdt * time.scale * time.speedup * time.base);
   updateCamera(elapsed, rdt);
