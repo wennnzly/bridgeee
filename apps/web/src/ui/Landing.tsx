@@ -7,6 +7,7 @@ import { ANIMAL_STYLE } from '../three/art';
 import { net } from '../net/connection';
 import { Sound } from '../sound';
 import { Portrait } from './bits';
+import { type Quality, applyQuality, quality } from '../three/quality';
 
 type Next = 'host' | 'join' | 'practice' | 'code' | null;
 let afterProfile: Next = null;
@@ -72,6 +73,7 @@ export function ProfileModal() {
   const profile = useStore(s => s.profile);
   const [name, setName] = useState(profile?.name ?? '');
   const [animal, setAnimal] = useState<Animal>(profile?.animal ?? 'fox');
+  const [gfx, setGfx] = useState<Quality>(quality);
   useEffect(() => { if (open) { setName(profile?.name ?? ''); setAnimal(profile?.animal ?? ANIMALS[Math.floor(Math.random() * ANIMALS.length)]); } }, [open]);
   if (!open) return null;
   const save = () => {
@@ -99,6 +101,15 @@ export function ProfileModal() {
               <Portrait animal={a} size={64} />
               <b>{ANIMAL_STYLE[a].label}</b>
               <i>{ANIMAL_STYLE[a].blurb}</i>
+            </button>
+          ))}
+        </div>
+        <div className="field"><span>Graphics</span></div>
+        <div className="seg gfx" role="radiogroup" aria-label="Graphics">
+          {(['smooth', 'pretty'] as const).map(q => (
+            <button key={q} role="radio" aria-checked={gfx === q} className={gfx === q ? 'on' : ''} onClick={() => { Sound.tap(); applyQuality(q, true); setGfx(q); }}>
+              <b>{q === 'smooth' ? 'Smooth' : 'Pretty'}</b>
+              <i>{q === 'smooth' ? 'Quicker on phones' : 'Softer shadows, sharper'}</i>
             </button>
           ))}
         </div>
@@ -168,6 +179,36 @@ export function JoinScreen() {
           <button className="linkish" onClick={() => { store.set({ screen: 'landing' }); history.replaceState(null, '', '/'); }}>Back</button>
           {code && <button className="linkish" onClick={() => { setRaw(''); lastJoined.current = ''; ref.current?.focus(); }}>Clear</button>}
           <button className="btn" onClick={() => submit()} disabled={code.length < CODE_LEN}>Join</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A free server sleeps when nobody's playing and takes up to a minute to wake. Without this,
+ *  tapping Host or Join on a cold server showed nothing at all, which looked broken (PRD S5). */
+export function Waking() {
+  const conn = useStore(s => s.conn);
+  const screen = useStore(s => s.screen);
+  const trying = screen !== 'table' && conn !== 'idle' && conn !== 'closed';
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    setSecs(0);
+    if (!trying) return;
+    const t0 = Date.now();
+    const iv = setInterval(() => setSecs(Math.floor((Date.now() - t0) / 1000)), 500);
+    return () => clearInterval(iv);
+  }, [trying]);
+  if (!trying || secs < 3) return null;
+  return (
+    <div className="modal-back ia waking">
+      <div className="paper modal" role="status" aria-live="polite">
+        <h2>Waking up the table…</h2>
+        <div className="sub">The server naps when nobody’s playing. It can take up to a minute to put the kettle on.</div>
+        <div className="kettle" aria-hidden="true"><span /><span /><span /></div>
+        <div className="row">
+          <span className="waited">{secs}s</span>
+          <button className="linkish" onClick={() => { net.leave(); store.set({ screen: 'landing' }); history.replaceState(null, '', '/'); }}>Cancel</button>
         </div>
       </div>
     </div>

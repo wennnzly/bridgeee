@@ -23,11 +23,15 @@ export function BiddingBox() {
   const [hintOn, setHintOn] = useState(false);
   // tuck the box away to look at your hand; it slides back up on each new turn
   const [tucked, setTucked] = useState(false);
+  // hide the box the moment you bid, instead of waiting for the server's reply (PRD S4);
+  // if no reply comes (e.g. the bid was refused), it comes back after a few seconds
+  const [sent, setSent] = useState(false);
+  useEffect(() => { if (!sent) return; const t = setTimeout(() => setSent(false), 4000); return () => clearTimeout(t); }, [sent]);
   const legal = s?.me?.legalBids;
   const key = (b: Bid | null) => (b ? `${b.level}${b.strain}` : 'P');
   const hint = useMemo(() => (s?.board && s.me && legal ? bidHint({ auction: s.board.auction } as never, s.me.hand) : null), [s?.board?.auction.length, !!legal]);
-  useEffect(() => { setSel(null); setHintOn(false); setTucked(false); }, [s?.board?.auction.length, s?.board?.number]);
-  if (!s || !legal || !ok || !s.board) return null;
+  useEffect(() => { setSel(null); setHintOn(false); setTucked(false); setSent(false); }, [s?.board?.auction.length, s?.board?.number]);
+  if (!s || !legal || !ok || !s.board || sent) return null;
   const toggle = () => { setTucked(t => !t); Sound.tap(); };
   if (tucked) {
     return (
@@ -47,7 +51,7 @@ export function BiddingBox() {
     Sound.bidTap();
     const bid = k === 'P' ? null : { level: +k[0], strain: k.slice(1) as Bid['strain'] };
     net.send({ type: 'bid', bid });
-    setSel(null);
+    setSel(null); setSent(true);
   };
   const hk = hint ? key(hint.bid) : null;
   return (

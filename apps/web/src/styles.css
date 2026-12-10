@@ -354,6 +354,17 @@ body.cine .skip { opacity: 1 }
 .seg button { padding: 6px 9px; font: 700 12.5px/1 Figtree; background: var(--paper) }
 .seg button.on { background: var(--mustard) }
 .seg button:disabled { opacity: .5; cursor: default }
+.waking { z-index: 6 }
+.waking .modal { max-width: 360px; text-align: center }
+.waking .row { justify-content: space-between }
+.waking .waited { font: 700 18px/1 Caveat; color: var(--ink-soft) }
+.kettle { display: flex; justify-content: center; gap: 8px; margin: 14px 0 4px }
+.kettle span { width: 10px; height: 10px; border-radius: 50%; background: var(--terracotta); animation: steam 1.2s ease-in-out infinite }
+.kettle span:nth-child(2) { animation-delay: .2s } .kettle span:nth-child(3) { animation-delay: .4s }
+@keyframes steam { 0%, 100% { opacity: .25; transform: translateY(0) } 50% { opacity: 1; transform: translateY(-6px) } }
+.seg.gfx { display: flex; margin-bottom: 4px }
+.seg.gfx button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 8px; min-height: 44px }
+.seg.gfx button i { font: 600 11.5px/1.1 Figtree; font-style: normal; color: var(--ink-soft) }
 .lobby-bottom { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 8px); transform: translateX(-50%) }
 .lobby-actions { display: flex; flex-direction: column; align-items: center; gap: 10px }
 .lobby-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center }

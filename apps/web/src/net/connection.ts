@@ -130,16 +130,17 @@ function practiceSettings(): Partial<Settings> {
 /* ------------------------------------------------------------------ */
 /* Public API                                                           */
 /* ------------------------------------------------------------------ */
-function start(t: Transport) {
+/** Close any old connection first, then open the new one (so its "connecting" state isn't wiped). */
+function start(make: () => Transport) {
   leave(false);
   queue.length = 0; lastSeq = 0; joining = null;
-  transport = t;
+  transport = make();
 }
 
 export const net = {
   host(p: StoredProfile, settings?: Partial<Settings>) {
     let code: string | null = null;
-    start(new WsTransport(() => (code ? { type: 'hello', room: code, ...p } : { type: 'host', settings, ...p })));
+    start(() => new WsTransport(() => (code ? { type: 'hello', room: code, ...p } : { type: 'host', settings, ...p })));
     const unsub = store.subscribe(() => {
       const s = store.get().snap;
       if (s && s.code && !code) {
@@ -151,12 +152,12 @@ export const net = {
   },
   join(p: StoredProfile, raw: string) {
     const code = normalizeCode(raw);
-    start(new WsTransport(() => ({ type: 'hello', room: code, ...p })));
+    start(() => new WsTransport(() => ({ type: 'hello', room: code, ...p })));
     joining = code;
     history.replaceState(null, '', `/r/${code}`);
   },
   practice(p: StoredProfile) {
-    start(new LocalTransport(p));
+    start(() => new LocalTransport(p));
   },
   send(m: ClientMsg) { transport?.send(m); },
   leave: () => leave(true),
@@ -170,6 +171,8 @@ function leave(sendLeave: boolean) {
     setTimeout(() => t.close(), sendLeave ? 150 : 0);
   }
   queue.length = 0;
+  // not at a table yet (e.g. still waking the server, or the code wasn't found): just stop trying
+  if (store.get().screen !== 'table' && store.get().conn !== 'idle') store.set({ conn: 'idle' });
   if (store.get().screen === 'table') {
     store.set({ screen: 'landing', snap: null, cine: null, conn: 'idle', scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {} });
     history.replaceState(null, '', '/');
