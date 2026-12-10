@@ -11,6 +11,8 @@ export const TS = 1.4; // table cards are drawn larger than life for readability
 const RL = (r: number) => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' } as Record<number, string>)[r] ?? String(r);
 /** Numerals on cards and bid cards (DESIGN.md §5.1). */
 export const NUM_FONT = 'Figtree, ui-rounded, system-ui, sans-serif';
+/** Widest corner index, in card-canvas px at 100px Figtree 800 (Q is ~79). */
+const INDEX_MAX_W = 80;
 const SUIT_MOTIF: Record<string, string> ={ S: P.teamUs, H: P.terracotta, D: P.mustard, C: P.sage };
 
 function cardCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] { const [c, g] = makeCanvas(320, 448); g.scale(0.8, 0.8); return [c, g]; }
@@ -38,11 +40,12 @@ export function faceTexture(id: string) {
   for (const flip of [false, true]) {
     g.save(); if (flip) { g.translate(400, 560); g.rotate(Math.PI); }
     g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle';
-    // digits in Figtree: Fraunces' flat-topped 3 is near-identical to its 5 at hand size
-    if (lab === '10') { g.font = `800 84px ${NUM_FONT}`; (g as any).letterSpacing = '-6px'; }
-    else if (r <= 9) { g.font = `800 100px ${NUM_FONT}`; (g as any).letterSpacing = '0px'; }
-    else { g.font = '800 98px Fraunces, Georgia, serif'; (g as any).letterSpacing = '0px'; }
-    g.fillText(lab, 54, 80); (g as any).letterSpacing = '0px';
+    // every rank in Figtree at one size (Fraunces' flat-topped 3 read as a 5). "10" is two digits,
+    // so it is condensed to the widest single rank (Q) rather than shrunk: same height and weight as the rest.
+    g.font = `800 100px ${NUM_FONT}`; (g as any).letterSpacing = lab.length > 1 ? '-5px' : '0px';
+    const sx = Math.min(1, INDEX_MAX_W / g.measureText(lab).width);
+    g.save(); g.translate(54, 80); g.scale(sx, 1); g.fillText(lab, 0, 0); g.restore();
+    (g as any).letterSpacing = '0px';
     drawSuit(g, s, 54, 152, 58, col); g.restore();
   }
   if (r <= 10) {
@@ -147,7 +150,7 @@ export function bidTexture(b: Bid | null) {
   } else {
     const red = b.strain === 'H' || b.strain === 'D';
     g.fillStyle = P.ink; g.font = `800 124px ${NUM_FONT}`; g.fillText(String(b.level), 80, 100);
-    if (b.strain === 'NT') { g.font = '800 68px Fraunces, Georgia, serif'; g.fillStyle = P.ink; g.fillText('NT', 80, 236); }
+    if (b.strain === 'NT') { g.font = `800 68px ${NUM_FONT}`; g.fillStyle = P.ink; g.fillText('NT', 80, 236); }
     else drawSuit(g, b.strain, 80, 236, 104, red ? P.suitRed : P.suitBlack);
   }
   const t = texFrom(c); bidCache.set(key, t);

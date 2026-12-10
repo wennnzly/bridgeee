@@ -22,9 +22,9 @@ export function Strain({ s }: { s: string }) {
 export function Num({ children }: { children: React.ReactNode }) {
   return <span className="num">{children}</span>;
 }
-/** A card rank: digits in Figtree, A/K/Q/J left in the surrounding Fraunces. */
+/** A card rank (2-10 and A/K/Q/J), in Figtree like the card corners. */
 export function Rank({ r }: { r: number }) {
-  return r <= 10 ? <Num>{r}</Num> : <>{rankLabel(r)}</>;
+  return <Num>{rankLabel(r)}</Num>;
 }
 export function BidText({ bid }: { bid: Bid | null }) {
   if (!bid) return <>Pass</>;
