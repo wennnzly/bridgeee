@@ -95,12 +95,16 @@ svg.ink { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linecap: ro
 .tiles { display: flex; gap: 10px; justify-content: center; margin: 14px 0 6px }
 .tile { width: 62px; height: 72px; border-radius: 10px; background: linear-gradient(180deg, #F6E2BE, #E8CD9C); box-shadow: inset 0 -4px 0 rgba(122, 75, 46, .35), 0 0 0 2px var(--ink), 0 5px 0 var(--walnut); display: grid; place-items: center; font: 800 38px/1 Fraunces, Georgia, serif; font-variation-settings: "SOFT" 100, "WONK" 0 }
 .tile.cur { box-shadow: inset 0 -4px 0 rgba(122, 75, 46, .35), 0 0 0 3px var(--mustard), 0 5px 0 var(--walnut) }
-.hidden-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px }
+/* the real text box lies invisibly over the tiles, so tapping any tile opens the keyboard.
+   16px stops iOS zooming in; the cursor is hidden because the highlighted tile shows where you are. */
+.tiles-wrap { position: relative; display: block; cursor: text }
+.code-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; user-select: text; -webkit-user-select: text }
 
 /* ---------- pinned notes ---------- */
 .notes { position: fixed; left: 50%; top: calc(var(--safe-t) + 4px); transform: translateX(-50%); z-index: 14; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none }
 .pnote { position: relative; padding: 10px 18px 11px; font: 700 21px/1.2 Caveat; background: #FFF6D8; transform: rotate(-1.2deg); animation: pin .4s var(--ease-out); max-width: min(88vw, 520px); text-align: center }
 .pnote.error { background: #FBE3D9 }
+.pnote.link { pointer-events: auto; user-select: text; -webkit-user-select: text; font: 700 15px/1.35 Figtree; overflow-wrap: anywhere }
 .pnote::before { content: ""; position: absolute; left: 50%; top: -7px; width: 13px; height: 13px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #F08A6E, #B5533C 70%); box-shadow: 0 2px 3px rgba(59, 47, 47, .4) }
 @keyframes pin { from { transform: translateY(-14px) rotate(-4deg); opacity: 0 } }
 
@@ -256,6 +260,22 @@ svg.ink { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linecap: ro
 .rank.own::after { content: ""; position: absolute; left: 18%; right: 18%; top: 50%; height: 2px; background: rgba(59, 47, 47, .45); transform: rotate(-24deg) }
 .rank.sel { background: #F6DDB0; box-shadow: 0 0 0 2.5px var(--ink) }
 .rank.hint::before { content: ""; position: absolute; inset: -4px; border: 2.5px solid var(--terracotta); border-radius: 50% 46% 52% 48%; transform: rotate(5deg); pointer-events: none }
+/* face-up hands (claims): big flat cards, one row per suit */
+.claim-card { top: 34% }
+.faceup { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px }
+.faceup-row { display: flex; align-items: center; gap: 8px }
+.faceup-suit { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; width: 34px; flex: none; font: 700 13px/1 Caveat; color: var(--terracotta) }
+.faceup-suit .suit { width: 22px; height: 22px }
+.faceup-suit i { font-style: normal }
+.faceup-cards { display: flex; flex-wrap: wrap; gap: 5px }
+.fcard { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 42px; height: 56px; border-radius: 6px; background: #FFFDF6; color: var(--suit-black); box-shadow: 0 0 0 1.5px rgba(59, 47, 47, .4), 0 2px 0 rgba(59, 47, 47, .25) }
+.fcard b { font: 800 22px/1 Figtree }
+.fcard .suit { width: 17px; height: 17px }
+.fcard.red { color: var(--suit-red) }
+.faceup-row.trump .fcard { box-shadow: 0 0 0 2px var(--mustard), 0 2px 0 rgba(59, 47, 47, .25) }
+.faceup-empty { font: 700 18px/1.2 Caveat; color: var(--ink-soft) }
+.nameplate .faceup-btn { min-height: 32px; padding: 6px 10px; font-size: 12.5px }
+@keyframes sheetup { from { opacity: 0; translate: 0 24px } }
 .center-card .row { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 12px; flex-wrap: wrap }
 .countdown { font: 700 20px/1 Caveat; color: var(--terracotta) }
 
@@ -336,7 +356,22 @@ body.cine .skip { opacity: 1 }
 .seg button { padding: 6px 9px; font: 700 12.5px/1 Figtree; background: var(--paper) }
 .seg button.on { background: var(--mustard) }
 .seg button:disabled { opacity: .5; cursor: default }
-.lobby-bottom { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 8px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px }
+.waking { z-index: 6 }
+.waking .modal { max-width: 360px; text-align: center }
+.waking .row { justify-content: space-between }
+.waking .waited { font: 700 18px/1 Caveat; color: var(--ink-soft) }
+.kettle { display: flex; justify-content: center; gap: 8px; margin: 14px 0 4px }
+.kettle span { width: 10px; height: 10px; border-radius: 50%; background: var(--terracotta); animation: steam 1.2s ease-in-out infinite }
+.kettle span:nth-child(2) { animation-delay: .2s } .kettle span:nth-child(3) { animation-delay: .4s }
+@keyframes steam { 0%, 100% { opacity: .25; transform: translateY(0) } 50% { opacity: 1; transform: translateY(-6px) } }
+.seg.gfx { display: flex; margin-bottom: 4px }
+.seg.gfx button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 8px; min-height: 44px }
+.seg.gfx button i { font: 600 11.5px/1.1 Figtree; font-style: normal; color: var(--ink-soft) }
+.lobby-bottom { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 8px); transform: translateX(-50%) }
+.lobby-actions { display: flex; flex-direction: column; align-items: center; gap: 10px }
+.lobby-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center }
+.lobby-why { padding: 5px 12px; font: 700 18px/1.2 Caveat; transform: rotate(-1deg); text-align: center }
+.btn > svg.ink { width: 18px; height: 18px; flex: none }
 .cupbtn { display: inline-flex; align-items: center; gap: 10px }
 .cupbtn svg { width: 24px; height: 24px }
 
@@ -377,7 +412,25 @@ body.cine .top-left, body.cine .top-right, body.cine .you, body.cine .bottom-lef
   .you { display: none }
   .prompt { bottom: calc(21vh + 60px); font-size: 21px }
   .actions { bottom: calc(var(--safe-b) + 23vh) }
-  .lobby-panel { width: calc(100vw - 28px); top: auto; bottom: calc(var(--safe-b) + 116px); max-height: 38vh; overflow: auto }
+  /* the phone lobby: one bottom sheet, sized to the visible screen (dvh) so Safari's toolbar can't hide it */
+  .lobby-sheet { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(var(--safe-b) + 2px); max-height: 60vh; max-height: 60dvh; transform: none; padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 8px; z-index: 3 }
+  .lobby-sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+  .lobby-sheet h3 { font-size: 22px }
+  .lobby-sheet .help { font-size: 17px; margin: 0 }
+  .lobby-sheet .summary { margin: 0 }
+  .lobby-sheet .btn.small { min-height: 44px }
+  .lobby-sheet .lobby-actions { align-items: stretch; gap: 8px; padding-top: 10px; border-top: 1px dashed rgba(107, 90, 82, .3) }
+  .lobby-sheet .lobby-row { flex-wrap: nowrap } .lobby-sheet .lobby-row .btn:first-child { flex: 1 }
+  .lobby-sheet .lobby-why { transform: none; font-size: 17px; background: none; box-shadow: none; padding: 0 }
+  .lobby-sheet.collapsed .lobby-why { display: none }
+  .sheet-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 4px 0 8px; font: 700 13px/1 Figtree; color: var(--ink-soft) }
+  .sheet-toggle svg.ink { width: 18px; height: 18px }
+  .sheet-row { display: flex; gap: 8px; flex-wrap: wrap }
+  /* phones: a claim slides up from the bottom with its cards above the buttons; nobody plays while it's open */
+  .center-card.claim-card { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(var(--safe-b) + 2px); transform: none; max-height: 70vh; max-height: 70dvh; overflow: auto; animation: sheetup .35s var(--ease-out) }
+  .claim-card h3 { font-size: 23px }
+  /* the face-up view stays near the top so your own hand stays playable underneath */
+  .center-card.faceup-sheet { top: calc(var(--safe-t) + 110px); bottom: auto }
   .bigcard { width: 150px; padding: 14px } .bigcard .t { font-size: 21px }
   .nameplate .chip img { width: 22px; height: 22px }
   .nameplate .name { font-size: 12px }

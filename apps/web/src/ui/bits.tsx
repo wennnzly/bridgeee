@@ -53,6 +53,7 @@ export const Icon = {
   edit: I(<><path d="M4 20h4L19 9l-4-4L4 16z" /></>),
   down: I(<path d="M6 9.5l6 6 6-6" />),
   up: I(<path d="M6 14.5l6-6 6 6" />),
+  share: I(<><path d="M12 15V4M8 7.5l4-4 4 4" /><path d="M7 10.5H5.5v9h13v-9H17" /></>),
 };
 
 /** Hand-drawn tally marks, grouped in fives. */

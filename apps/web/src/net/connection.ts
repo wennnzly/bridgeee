@@ -16,6 +16,8 @@ let transport: Transport | null = null;
 const queue: Snap[] = [];
 let pumping = false;
 let lastSeq = 0;
+/** The code we're trying to join, for the "not found" note. */
+let joining: string | null = null;
 
 function onMessage(m: ServerMsg) {
   if (m.type === 'snap') {
@@ -28,9 +30,13 @@ function onMessage(m: ServerMsg) {
   }
   if (m.type === 'error') {
     if (m.code === 'notFound') {
+      const code = joining;
       leave(false);
-      store.set({ screen: 'join' });
-      note(m.message, 'error', 6000);
+      history.replaceState(null, '', '/');
+      store.set({ screen: 'join', triedCode: code });
+      note(code
+        ? `No table called ${code}. Check the letters, or the table may have closed.`
+        : 'We couldn’t find that table. It may have closed.', 'error', 7000);
       return;
     }
     note(m.message, m.code === 'internal' ? 'error' : 'info');
@@ -124,16 +130,17 @@ function practiceSettings(): Partial<Settings> {
 /* ------------------------------------------------------------------ */
 /* Public API                                                           */
 /* ------------------------------------------------------------------ */
-function start(t: Transport) {
+/** Close any old connection first, then open the new one (so its "connecting" state isn't wiped). */
+function start(make: () => Transport) {
   leave(false);
-  queue.length = 0; lastSeq = 0;
-  transport = t;
+  queue.length = 0; lastSeq = 0; joining = null;
+  transport = make();
 }
 
 export const net = {
   host(p: StoredProfile, settings?: Partial<Settings>) {
     let code: string | null = null;
-    start(new WsTransport(() => (code ? { type: 'hello', room: code, ...p } : { type: 'host', settings, ...p })));
+    start(() => new WsTransport(() => (code ? { type: 'hello', room: code, ...p } : { type: 'host', settings, ...p })));
     const unsub = store.subscribe(() => {
       const s = store.get().snap;
       if (s && s.code && !code) {
@@ -145,11 +152,12 @@ export const net = {
   },
   join(p: StoredProfile, raw: string) {
     const code = normalizeCode(raw);
-    start(new WsTransport(() => ({ type: 'hello', room: code, ...p })));
+    start(() => new WsTransport(() => ({ type: 'hello', room: code, ...p })));
+    joining = code;
     history.replaceState(null, '', `/r/${code}`);
   },
   practice(p: StoredProfile) {
-    start(new LocalTransport(p));
+    start(() => new LocalTransport(p));
   },
   send(m: ClientMsg) { transport?.send(m); },
   leave: () => leave(true),
@@ -163,6 +171,8 @@ function leave(sendLeave: boolean) {
     setTimeout(() => t.close(), sendLeave ? 150 : 0);
   }
   queue.length = 0;
+  // not at a table yet (e.g. still waking the server, or the code wasn't found): just stop trying
+  if (store.get().screen !== 'table' && store.get().conn !== 'idle') store.set({ conn: 'idle' });
   if (store.get().screen === 'table') {
     store.set({ screen: 'landing', snap: null, cine: null, conn: 'idle', scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {} });
     history.replaceState(null, '', '/');

@@ -11,7 +11,7 @@ const HQ = typeof location !== 'undefined' && new URLSearchParams(location.searc
 /** Frame-rate cap: 120/144 Hz screens otherwise redraw the whole room 2-2.4x as often for no visible gain. 0 = uncapped. */
 export const MAX_FPS = HQ ? 0 : 60;
 /** Pixel-density cap: 1.5x is hard to tell from 2x in this painterly style and draws ~44% fewer pixels. */
-const MAX_DPR = HQ && !isTouch ? 2 : 1.5;
+export const MAX_DPR = HQ && !isTouch ? 2 : 1.5;
 
 export let renderer: THREE.WebGLRenderer;
 export const scene = new THREE.Scene();
