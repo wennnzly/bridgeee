@@ -82,7 +82,7 @@
   - If the partner hasn't been revealed yet, the reveal plays first, then the result.
 - **Claim** (after the partner reveal, with 6 or fewer cards left in hand): on your turn you may tap **Claim**, which means "my side reaches our target".
   - Your hand is laid face-up on the table.
-  - The opposing side's humans get **Accept** and **Reject** buttons. Bots accept only if a brute-force search confirms the claim.
+  - The opposing side's humans get **Accept** and **Reject** buttons. Bots accept only if every card in the claimant’s hand is a sure winner (no higher card or possible ruff on the other side).
   - If everyone opposing accepts, the board ends as claimed.
   - If anyone rejects, play continues **with the claimant's hand left face-up**. That's the cost of a bad claim.
 - **House rule "Call it"** (off by default; this was the user's idea): the board does **not** auto-end.
@@ -192,7 +192,7 @@ The scenario: you host, two friends join, and one seat is filled by a bot.
   - the server
   - bots
   - the client, for legal-move highlighting only
-  - Practice mode, which runs the engine in a Web Worker with an in-memory transport, so offline play uses exactly the same code path
+  - Practice mode, which runs the same `Room` class in the page with an in-memory transport, so offline play uses exactly the same code path
 
 ### 6.2 Rooms
 - **Room code:** 4 letters from a curated list of about 1,000 friendly words (MEWS, PURR, YARN, TEAS, FERN…), checked against a blocklist. If all are taken, fall back to random consonant strings.
@@ -239,7 +239,7 @@ The scenario: you host, two friends join, and one seat is filled by a bot.
 ### 6.4 Stack
 - **Client:** Vite + React + TypeScript + react-three-fiber + drei + @react-three/postprocessing, with a DOM HUD animated using Motion, per `DESIGN.md`.
 - **Server:** Node 20 + TypeScript + `ws`, rooms held in memory in one process. Deploy on Fly.io or Render, with sticky single-instance hosting to start.
-- **Repo:** pnpm workspaces with `packages/engine`, `apps/server` and `apps/web`.
+- **Repo:** npm workspaces with `packages/engine`, `apps/server` and `apps/web`.
 - **Tests:** Vitest on the engine. Covers:
   - legality, follow suit and trump breaking
   - auction end and all-pass
@@ -268,12 +268,13 @@ The scenario: you host, two friends join, and one seat is filled by a bot.
   - **Estimate:**
     - Honour tricks: A = 1; K = 1 with the A in the same suit, 0.5 if guarded (2+ cards), otherwise 0; Q = 0.25 if guarded by 3+ cards.
     - Plus **length tricks:** (suit length − 4) for each suit of 5 or more cards.
-    - Expected partner contribution is **+2 tricks**.
+    - Trump-suit tricks are length minus losers in the top three cards (losing-trick count); side suits count honour tricks.
+    - Expected partner contribution is **+3 tricks** (tuned with the 10,000-board bot soak: about 1% of deals are passed out).
   - **Choosing the bid:**
     - Suggested strain: your longest suit, with ties going to the higher-ranking suit. Suggest NT if no suit is longer than 4 and you have 3+ aces.
     - Suggested level: `floor(estimate + 2 − 6)`.
     - If that's below 1 or below the current bid, the hint is **Pass**.
-  - Example note: *"6 hearts + 2 aces ≈ 5 tricks. With a partner's ~2, bid 1♥."*
+  - Example note: *"6 hearts (A K) + 1 side ace ≈ 6 tricks. With a partner’s ~3, bid 2♥."*
 - **Call hint:** suggests the highest trump you're missing (in NT, your missing ace in your longest suit), with the line *"Your partner will hold the A♥, the card you need most."*
 - **Why can't I play this?** Tapping a dimmed card shows a pencil note, e.g. *"Must follow ♦"* or *"Trumps aren't broken yet"*.
 - **Detective notes:** a private sticky-note token you can place on any avatar marked **"partner?"**. Only you see it. It disappears at the reveal.
@@ -284,7 +285,7 @@ The scenario: you host, two friends join, and one seat is filled by a bot.
 
 ## 9. Bots
 
-- **Bidding:** use the bid-hint estimate. *Gentle* bots never go above `estimate − 3`. *Canny* bots add ±0.5 noise so they aren't predictable.
+- **Bidding:** use the bid-hint estimate and stop at its level. *Canny* bots add ±0.5 noise so they aren't predictable, and will try a second 5+ card suit.
 - **Calling:** the highest missing trump. In NT, the highest missing ace.
 - **Play (Gentle):**
   - Follow with the lowest card that wins if a teammate isn't already winning; otherwise play the lowest card.

@@ -214,10 +214,10 @@ Narrow cards (ratio 1 : 2.2) like a real bridge bidding box, with level + strain
 - The record player turntable spins when music is on
 
 ### 7.5 Rendering tech (design-relevant decisions)
-- **react-three-fiber + drei + @react-three/postprocessing**, with a DOM HUD layered on top (§8)
+- **Plain Three.js (r170) driven by an imperative "director"**, with a React DOM HUD layered on top (§8). *Changed from react-three-fiber during the build:* the cinematics are timelines (await this flight, then that camera move), the PoC proved the imperative approach, and R3F would have added a translation layer without improving the look
 - **Materials:** custom toon material (`MeshToonMaterial` with a custom 3-step gradient map, or a small custom shader with a warm-to-cool shadow ramp). No `MeshStandardMaterial` on visible hero objects
 - **Environment props:** CC0 low-poly furniture (see §14), restyled with the toon material and palette colors. Never shipped with their original textures
-- **Post-processing stack:** tone mapping (ACES or AgX, warm grade), subtle bloom on the lamp and window only, vignette, paper grain overlay; Kuwahara and depth of field on the high tier only
+- **Post-processing stack:** Neutral tone mapping with per-time-of-day exposure, additive glow sprites on the lamp and turn pool, and CSS vignette + paper-grain overlays. *Not built yet:* bloom, Kuwahara and depth of field for the high tier
 
 ### 7.6 Performance & quality tiers
 | Tier | Target | Features |
