@@ -32,6 +32,8 @@ export interface AppState {
   pendingCode: string | null;
   /** The last code we tried to join, kept when the table wasn't found. */
   triedCode: string | null;
+  /** Seat whose face-up hand (after a rejected claim) is open in the card view. */
+  faceUpSeat: number | null;
   selectedCard: string | null;
   illegalNote: { text: string; at: number } | null;
   lastEmote: Partial<Record<EmoteId, number>>;
@@ -53,7 +55,7 @@ function createStore<T extends object>(init: T) {
 
 export const store = createStore<AppState>({
   screen: 'landing', profile: null, profileOpen: false, conn: 'idle', snap: null, cine: null, notes: [], emotes: [], busy: false,
-  scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {}, confetti: 0, pendingCode: null, triedCode: null,
+  scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {}, confetti: 0, pendingCode: null, triedCode: null, faceUpSeat: null,
   selectedCard: null, illegalNote: null, lastEmote: {},
 });
 

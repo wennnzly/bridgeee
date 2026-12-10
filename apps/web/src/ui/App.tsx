@@ -2,7 +2,7 @@ import { useStore } from '../lib/store';
 import { JoinScreen, Landing, ProfileModal } from './Landing';
 import { AuctionSlip, BottomLeft, Nameplates, Prompt, TopLeft, TopRight, YouChip } from './Hud';
 import {
-  Actions, BiddingBox, CallPicker, ClaimRespond, Confetti, Crowning, Letterbox, LobbyBottom, LobbyPanel, Notes, ResultCard, Review, Scorepad, WashPrompt,
+  Actions, BiddingBox, CallPicker, ClaimRespond, Confetti, Crowning, FaceUpSheet, Letterbox, LobbyBottom, LobbyPanel, Notes, ResultCard, Review, Scorepad, WashPrompt,
 } from './Panels';
 
 function TableHud() {
@@ -21,6 +21,7 @@ function TableHud() {
       <CallPicker />
       <WashPrompt />
       <ClaimRespond />
+      <FaceUpSheet />
       <Actions />
       <ResultCard />
       <Crowning />

@@ -1,7 +1,7 @@
 /** Decision panels and overlays: bidding box, call picker, wash, claims, result card, lobby, scorepad, review, crowning. */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ALL_BIDS, type Bid, type Settings, type Snapshot, SUITS, bidHint, bidRank, card as mkCard, rankLabel, rankOf, suggestCall, callNote, suitOf, targets,
+  ALL_BIDS, type Bid, type Settings, type Snapshot, SUITS, bidHint, bidRank, card as mkCard, cardName, rankLabel, rankOf, suggestCall, callNote, suitOf, targets,
 } from '@bridgeee/engine';
 import { store, useStore } from '../lib/store';
 import { net } from '../net/connection';
@@ -158,19 +158,75 @@ export function WashPrompt() {
 /* ------------------------------------------------------------------ */
 /* Claims & call it                                                     */
 /* ------------------------------------------------------------------ */
+/** A face-up hand as big flat cards, one row per suit, trumps first (the server already sorts it that way). */
+export function FaceUpCards({ cards, trump }: { cards: string[]; trump: string | null }) {
+  const rows: { s: string; cs: string[] }[] = [];
+  for (const c of cards) {
+    const s = suitOf(c);
+    const row = rows.find(x => x.s === s);
+    if (row) row.cs.push(c); else rows.push({ s, cs: [c] });
+  }
+  if (!rows.length) return <div className="faceup-empty">No cards left.</div>;
+  return (
+    <div className="faceup">
+      {rows.map(r => (
+        <div key={r.s} className={`faceup-row ${r.s === trump ? 'trump' : ''}`}>
+          <span className="faceup-suit"><Suit s={r.s} />{r.s === trump && <i>trumps</i>}</span>
+          <span className="faceup-cards">
+            {r.cs.map(c => (
+              <span key={c} className={`fcard ${r.s === 'H' || r.s === 'D' ? 'red' : ''}`} aria-label={cardName(c)}>
+                <b>{rankLabel(rankOf(c))}</b><Suit s={r.s} />
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const trumpOf = (s: Snapshot) => { const k = s.board?.contract; return k && k.strain !== 'NT' ? k.strain : null; };
+
+/** A claim, shown to everyone with the claimed cards laid out readably (PRD C1–C3). */
 export function ClaimRespond() {
   const s = useStore(x => x.snap);
   const ok = useStore(live);
-  if (!s || !s.me?.claimRespond || !ok || !s.board?.claim) return null;
-  const who = seatName(s, s.board.claim.seat);
+  const cl = s?.board?.claim;
+  if (!s || !s.board || !cl || !ok || s.phase !== 'playing') return null;
+  const mine = cl.seat === s.mySeat;
+  const answering = !!s.me?.claimRespond;
+  const cards = s.board.exposed[cl.seat] ?? (mine ? s.me?.hand : null) ?? [];
+  const waitingOn = cl.awaiting.map(x => seatName(s, x, 'you')).join(' & ');
   return (
-    <div className="center-card paper ia" role="dialog" aria-label="Answer the claim" style={{ top: '30%' }}>
-      <h3>{who} claims the rest</h3>
-      <p>Their cards are face-up on the table. Accept if you can’t take another trick from them. Reject and play goes on, with their hand still showing.</p>
-      <div className="row">
-        <button className="btn quiet" onClick={() => { Sound.tap(); net.send({ type: 'claimRespond', accept: false }); }}>Reject</button>
-        <button className="btn sage" onClick={() => { Sound.tap(); net.send({ type: 'claimRespond', accept: true }); }}>Accept</button>
-      </div>
+    <div className="center-card claim-card paper ia" role="dialog" aria-label={answering ? 'Answer the claim' : 'Claim'}>
+      <h3>{mine ? 'You claim the rest' : `${seatName(s, cl.seat)} claims the rest`}</h3>
+      <p>{answering
+        ? 'Accept if you can’t take another trick from these cards. Reject and play goes on, with them still face-up.'
+        : `Waiting for ${waitingOn} to answer…`}</p>
+      <FaceUpCards cards={cards} trump={trumpOf(s)} />
+      {answering && (
+        <div className="row">
+          <button className="btn quiet" onClick={() => { Sound.tap(); net.send({ type: 'claimRespond', accept: false }); }}>Reject</button>
+          <button className="btn sage" onClick={() => { Sound.tap(); net.send({ type: 'claimRespond', accept: true }); }}>Accept</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A hand left face-up after a rejected claim, opened from that player's nameplate (PRD C4, C6). */
+export function FaceUpSheet() {
+  const s = useStore(x => x.snap);
+  const seat = useStore(x => x.faceUpSeat);
+  const b = s?.board;
+  const cards = seat !== null && b && s?.phase === 'playing' && !b.result && !b.claim ? b.exposed[seat] : null;
+  useEffect(() => { if (seat !== null && !cards) store.set({ faceUpSeat: null }); }, [seat, !!cards]);
+  if (!s || seat === null || !cards) return null;
+  return (
+    <div className="center-card claim-card faceup-sheet paper ia" role="dialog" aria-label="Face-up cards">
+      <h3>{seatName(s, seat)}’s face-up cards</h3>
+      <FaceUpCards cards={cards} trump={trumpOf(s)} />
+      <div className="row"><button className="btn small" onClick={() => { Sound.tap(); store.set({ faceUpSeat: null }); }}>Close</button></div>
     </div>
   );
 }

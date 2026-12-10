@@ -258,6 +258,22 @@ svg.ink { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linecap: ro
 .rank.own::after { content: ""; position: absolute; left: 18%; right: 18%; top: 50%; height: 2px; background: rgba(59, 47, 47, .45); transform: rotate(-24deg) }
 .rank.sel { background: #F6DDB0; box-shadow: 0 0 0 2.5px var(--ink) }
 .rank.hint::before { content: ""; position: absolute; inset: -4px; border: 2.5px solid var(--terracotta); border-radius: 50% 46% 52% 48%; transform: rotate(5deg); pointer-events: none }
+/* face-up hands (claims): big flat cards, one row per suit */
+.claim-card { top: 34% }
+.faceup { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px }
+.faceup-row { display: flex; align-items: center; gap: 8px }
+.faceup-suit { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; width: 34px; flex: none; font: 700 13px/1 Caveat; color: var(--terracotta) }
+.faceup-suit .suit { width: 22px; height: 22px }
+.faceup-suit i { font-style: normal }
+.faceup-cards { display: flex; flex-wrap: wrap; gap: 5px }
+.fcard { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 42px; height: 56px; border-radius: 6px; background: #FFFDF6; color: var(--suit-black); box-shadow: 0 0 0 1.5px rgba(59, 47, 47, .4), 0 2px 0 rgba(59, 47, 47, .25) }
+.fcard b { font: 800 22px/1 Figtree }
+.fcard .suit { width: 17px; height: 17px }
+.fcard.red { color: var(--suit-red) }
+.faceup-row.trump .fcard { box-shadow: 0 0 0 2px var(--mustard), 0 2px 0 rgba(59, 47, 47, .25) }
+.faceup-empty { font: 700 18px/1.2 Caveat; color: var(--ink-soft) }
+.nameplate .faceup-btn { min-height: 32px; padding: 6px 10px; font-size: 12.5px }
+@keyframes sheetup { from { opacity: 0; translate: 0 24px } }
 .center-card .row { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 12px; flex-wrap: wrap }
 .countdown { font: 700 20px/1 Caveat; color: var(--terracotta) }
 
@@ -397,6 +413,11 @@ body.cine .top-left, body.cine .top-right, body.cine .you, body.cine .bottom-lef
   .sheet-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 4px 0 8px; font: 700 13px/1 Figtree; color: var(--ink-soft) }
   .sheet-toggle svg.ink { width: 18px; height: 18px }
   .sheet-row { display: flex; gap: 8px; flex-wrap: wrap }
+  /* phones: a claim slides up from the bottom with its cards above the buttons; nobody plays while it's open */
+  .center-card.claim-card { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(var(--safe-b) + 2px); transform: none; max-height: 70vh; max-height: 70dvh; overflow: auto; animation: sheetup .35s var(--ease-out) }
+  .claim-card h3 { font-size: 23px }
+  /* the face-up view stays near the top so your own hand stays playable underneath */
+  .center-card.faceup-sheet { top: calc(var(--safe-t) + 110px); bottom: auto }
   .bigcard { width: 150px; padding: 14px } .bigcard .t { font-size: 21px }
   .nameplate .chip img { width: 22px; height: 22px }
   .nameplate .name { font-size: 12px }

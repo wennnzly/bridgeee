@@ -211,6 +211,8 @@ function Plate({ s, seat, rel }: { s: Snapshot; seat: Seat; rel: number }) {
   const sus = o.id && detective[o.id] && !b?.revealed;
   const canMark = s.settings.aids && !!b && b.phase === 'play' && !b.revealed && seat !== s.mySeat && s.me?.role && s.me.role !== 'partner';
   const mineStandIn = o.kind === 'bot' && o.standInFor === s.you;
+  // a hand left face-up after a rejected claim: tap to see it as big flat cards
+  const faceUp = !!b && s.phase === 'playing' && !b.result && !b.claim && seat !== s.mySeat && !!b.exposed[seat]?.length;
   return (
     <>
       <div className="think" aria-hidden="true"><i /><i /><i /></div>
@@ -231,6 +233,11 @@ function Plate({ s, seat, rel }: { s: Snapshot; seat: Seat; rel: number }) {
       </div>
       {s.phase === 'lobby' && isHost && o.id !== s.you && (
         <div className="plate-actions"><button className="btn small quiet" onClick={() => net.send({ type: 'removeSeat', seat })}>{o.kind === 'bot' ? 'Remove bot' : 'Move to armchair'}</button></div>
+      )}
+      {faceUp && (
+        <div className="plate-actions">
+          <button className="btn small quiet faceup-btn" onClick={() => { Sound.tap(); store.set({ faceUpSeat: seat }); }} aria-label={`See ${o.name}’s face-up cards`}>{Icon.review} Face-up cards</button>
+        </div>
       )}
       {mineStandIn && <div className="plate-actions"><button className="btn small" onClick={() => { Sound.tap(); net.send({ type: 'sit', seat }); }}>Take my seat back</button></div>}
       {o.kind === 'human' && o.ready && lobbyish && <span className="role" style={{ background: 'var(--paper)', padding: '2px 8px', borderRadius: 6 }}>teacup up</span>}
@@ -375,8 +382,7 @@ export function Prompt() {
   else if (me?.legalPlays.length) {
     const first = b.trick.length === 0 && b.tricksWon.every(n => n === 0);
     html = first ? <>Your <b>opening lead</b>, pick a card</> : b.trick.length === 0 ? <>Your <b>lead</b></> : <>Your turn, <b>follow suit</b> if you can</>;
-  } else if (b.claim && b.claim.seat === s.mySeat) html = <>Waiting for the others to answer your claim…</>;
-  else if (b.phase === 'call' && b.contract && b.turn !== s.mySeat) html = <>{seatName(s, b.contract.bidder)} is choosing a partner card…</>;
+  } else if (b.phase === 'call' && b.contract && b.turn !== s.mySeat) html = <>{seatName(s, b.contract.bidder)} is choosing a partner card…</>;
   else if (b.washing && !me?.washOffer) html = <>Sorting cards…</>;
   if (!html) return null;
   return <div className="prompt paper show">{html}{secs !== null && me?.legalPlays.length ? <span className="timer">{Icon.sand}{secs}s</span> : null}</div>;
