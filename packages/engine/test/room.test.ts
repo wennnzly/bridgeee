@@ -159,4 +159,29 @@ describe('room', () => {
     const r = room.join({ playerId: 'p-Ann', secret: 'nope', name: 'x', animal: 'fox' }, () => {});
     expect(r.ok).toBe(false);
   });
+
+  it('ignores a late close from an old socket after the player has reconnected', () => {
+    // phones: the old socket dies silently, the client reconnects on a new one, and the server only
+    // notices the old one closing later. That close must not cut off or un-ready the live connection.
+    const room = new Room({ code: 'STAL', clock: new FakeClock() });
+    const host = client(room, 'Ann');
+    const profile: Profile = { playerId: 'p-Pip', secret: 's-Pip', name: 'Pip', animal: 'fox' };
+    const oldMsgs: ServerMsg[] = [], newMsgs: ServerMsg[] = [];
+    const oldSend = (m: ServerMsg) => oldMsgs.push(m), newSend = (m: ServerMsg) => newMsgs.push(m);
+    room.join(profile, oldSend);
+    room.handle('p-Pip', { type: 'sit', seat: 1 });
+    room.join(profile, newSend); // reconnect
+    room.handle('p-Pip', { type: 'ready', ready: true });
+    room.disconnect('p-Pip', oldSend); // the old socket's close arrives late
+
+    const seatOf = () => host.last().seats[1];
+    expect(seatOf().ready).toBe(true);
+    expect(host.last().players.find(p => p.id === 'p-Pip')!.connected).toBe(true);
+    const before = newMsgs.length;
+    host.send({ type: 'addBot', seat: 2 });
+    expect(newMsgs.length).toBeGreaterThan(before); // the live connection still gets updates
+
+    room.disconnect('p-Pip', newSend); // the live socket closing does count
+    expect(host.last().players.find(p => p.id === 'p-Pip')!.connected).toBe(false);
+  });
 });

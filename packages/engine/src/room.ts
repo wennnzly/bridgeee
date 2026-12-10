@@ -149,9 +149,12 @@ export class Room {
     return { ok: true };
   }
 
-  disconnect(pid: string) {
+  /** `send` identifies which connection closed. A phone that reconnects gets a new one at join, and its old
+   *  socket can close later; that late close must not cut off (and un-ready) the live connection. */
+  disconnect(pid: string, send?: (m: ServerMsg) => void) {
     const pl = this.players.get(pid);
     if (!pl) return;
+    if (send && pl.send !== send) return;
     pl.connected = false;
     pl.send = null;
     const s = this.seatOf(pid);
