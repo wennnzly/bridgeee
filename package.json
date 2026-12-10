@@ -1,0 +1,18 @@
+{
+  "name": "bridgeee",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c yellow,green \"npm run dev -w @bridgeee/server\" \"npm run dev -w @bridgeee/web\"",
+    "build": "npm run build -w @bridgeee/web",
+    "start": "npm run start -w @bridgeee/server",
+    "test": "npm run test -w @bridgeee/engine",
+    "typecheck": "tsc -p packages/engine --noEmit && tsc -p apps/server --noEmit && tsc -p apps/web --noEmit"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2"
+  }
+}

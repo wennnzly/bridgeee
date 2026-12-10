@@ -1,0 +1,29 @@
+/** Room codes: friendly 4-letter words (GAME_SPEC.md §6.2). */
+export const ROOM_WORDS = `
+MEWS PURR YARN TEAS FERN MOSS PEAR PLUM FIGS OATS BUNS JAMS PIES TART MINT SAGE DILL LIME KIWI NEST
+OWLS CUBS PUPS KITS HARE DOES ELKS EMUS LARK WREN DOVE TERN NEWT TOAD SEAL MOLE RUGS SOFA LAMP DESK
+BOOK PAGE NOOK DOOR BELL GONG HARP LUTE DRUM HORN TUBA REED MILK CAKE SOUP STEW RICE BEAN CORN KALE
+LEEK BEET YAMS CHAI SODA LOAF ROLL SNOW RAIN MIST HAZE GLOW DAWN DUSK MOON STAR WIND GUST TIDE REEF
+POND LAKE COVE DUNE HILL VALE ROSE IRIS LILY BUDS SEED LEAF BARK ROOT VINE PINE OAKS ELMS YEWS WOOL
+KNIT SILK LACE FELT SOCK MITT CAPE COAT BOWS HATS CAPS BOOT CLOG KITE BOAT SHIP CART SLED TRAM BIKE
+COSY CALM KIND WARM SOFT GLAD NEAT TIDY FINE GOOD WISE GAME PLAY DEAL BIDS CARD SUIT KING JACK ACES
+WASH TOPS TOFU MISO NORI MUGS CUPS POTS PANS JUGS TINS JARS BOWL DISH BEES ANTS MOTH CRAB CLAM KELP
+HUGS NAPS SNUG RUSK SCUD PUFF HUMS TUNE SONG POEM INKY WISP TUFT DOWN NOOK BRIM PERK ZEST HOOT
+`.split(/\s+/).filter(w => /^[A-Z]{4}$/.test(w));
+
+export const CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
+
+export function pickRoomCode(taken: (code: string) => boolean, rnd: () => number = Math.random): string {
+  const words = [...new Set(ROOM_WORDS)];
+  for (let i = 0; i < 60; i++) {
+    const w = words[Math.floor(rnd() * words.length)];
+    if (!taken(w)) return w;
+  }
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += CODE_ALPHABET[Math.floor(rnd() * CODE_ALPHABET.length)];
+    if (!taken(c)) return c;
+  }
+}
+
+export const normalizeCode = (c: string) => String(c ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
