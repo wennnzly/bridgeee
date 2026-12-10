@@ -30,6 +30,8 @@ export interface AppState {
   detective: Record<string, boolean>;
   confetti: number;
   pendingCode: string | null;
+  /** The last code we tried to join, kept when the table wasn't found. */
+  triedCode: string | null;
   selectedCard: string | null;
   illegalNote: { text: string; at: number } | null;
   lastEmote: Partial<Record<EmoteId, number>>;
@@ -51,7 +53,7 @@ function createStore<T extends object>(init: T) {
 
 export const store = createStore<AppState>({
   screen: 'landing', profile: null, profileOpen: false, conn: 'idle', snap: null, cine: null, notes: [], emotes: [], busy: false,
-  scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {}, confetti: 0, pendingCode: null,
+  scorepadOpen: false, reviewOpen: false, settingsOpen: false, crowning: false, detective: {}, confetti: 0, pendingCode: null, triedCode: null,
   selectedCard: null, illegalNote: null, lastEmote: {},
 });
 

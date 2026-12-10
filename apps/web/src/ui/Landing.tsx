@@ -17,7 +17,7 @@ function go(next: Next) {
   Sound.init(); Sound.tap();
   if (next === 'host') net.host(p);
   else if (next === 'practice') net.practice(p);
-  else if (next === 'join') store.set({ screen: 'join' });
+  else if (next === 'join') store.set({ screen: 'join', triedCode: null });
   else if (next === 'code' && store.get().pendingCode) { net.join(p, store.get().pendingCode!); store.set({ pendingCode: null }); }
 }
 
@@ -111,34 +111,63 @@ export function ProfileModal() {
   );
 }
 
+const CODE_LEN = 4;
+
+/** The code in whatever was typed or pasted: a bare code, or an invite link (…/r/PURR). */
+export function codeFrom(raw: string): string {
+  const link = raw.match(/\/r\/([A-Za-z]{4,6})/);
+  return normalizeCode(link ? link[1] : raw).slice(0, CODE_LEN);
+}
+
 export function JoinScreen() {
-  const [code, setCode] = useState('');
+  // `raw` is exactly what the keyboard put in the box. It is never rewritten while typing:
+  // replacing it (e.g. uppercasing) mid-word makes Android keyboards jump the cursor to the
+  // start, which typed codes in reverse (PURR → RRUP).
+  // after a "not found" the letters you tried stay on screen to check (PRD J5)
+  const [raw, setRaw] = useState(() => store.get().triedCode ?? '');
+  const lastJoined = useRef(store.get().triedCode ?? '');
   const ref = useRef<HTMLInputElement>(null);
+  const code = codeFrom(raw);
+  const toEnd = () => { const el = ref.current; if (el && document.activeElement === el) el.setSelectionRange(el.value.length, el.value.length); };
   useEffect(() => { ref.current?.focus(); }, []);
-  const submit = () => {
-    const c = normalizeCode(code);
-    if (c.length < 4) { note('Room codes are four letters', 'info'); return; }
+  const submit = (c = code) => {
+    if (c.length < CODE_LEN) { note('Room codes are four letters', 'info'); return; }
+    lastJoined.current = c;
     const p = store.get().profile!;
     Sound.tap();
     net.join(p, c);
   };
-  const letters = code.padEnd(4, ' ').slice(0, Math.max(4, code.length)).split('');
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    const next = codeFrom(v);
+    if (next.length > code.length) Sound.tap();
+    setRaw(v);
+    // four letters in: join straight away (once per code, so a "not found" doesn't loop)
+    const composing = (e.nativeEvent as InputEvent).isComposing;
+    if (next.length === CODE_LEN && next !== lastJoined.current && !composing) submit(next);
+  };
+  const letters = code.padEnd(CODE_LEN, ' ').split('');
   return (
     <div className="modal-back ia">
-      <div className="paper modal" onClick={() => ref.current?.focus()}>
+      <div className="paper modal">
         <h2>Join a table</h2>
-        <div className="sub">Type the four letters on your friend’s luggage tag.</div>
-        <div className="tiles" aria-hidden="true">
-          {letters.map((ch, i) => <div key={i} className={`tile ${i === Math.min(code.length, letters.length - 1) ? 'cur' : ''}`}>{ch.trim()}</div>)}
-        </div>
-        <input
-          ref={ref} className="hidden-input" aria-label="Room code" value={code} autoCapitalize="characters" autoComplete="off" spellCheck={false}
-          onChange={e => { const v = normalizeCode(e.target.value); if (v.length > code.length) Sound.tap(); setCode(v); }}
-          onKeyDown={e => { if (e.key === 'Enter') submit(); }}
-        />
+        <div className="sub">Type the four letters on your friend’s luggage tag, or paste their invite link.</div>
+        <label className="tiles-wrap">
+          <div className="tiles" aria-hidden="true">
+            {letters.map((ch, i) => <div key={i} className={`tile ${i === Math.min(code.length, CODE_LEN - 1) ? 'cur' : ''}`}>{ch.trim()}</div>)}
+          </div>
+          <input
+            ref={ref} className="code-input" aria-label="Room code" value={raw}
+            type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+            onChange={onChange} onFocus={toEnd} onClick={toEnd} onKeyUp={toEnd}
+            onCompositionEnd={e => { const c = codeFrom(e.currentTarget.value); if (c.length === CODE_LEN && c !== lastJoined.current) submit(c); }}
+            onKeyDown={e => { if (e.key === 'Enter') submit(); }}
+          />
+        </label>
         <div className="row">
           <button className="linkish" onClick={() => { store.set({ screen: 'landing' }); history.replaceState(null, '', '/'); }}>Back</button>
-          <button className="btn" onClick={submit} disabled={code.length < 4}>Join</button>
+          {code && <button className="linkish" onClick={() => { setRaw(''); lastJoined.current = ''; ref.current?.focus(); }}>Clear</button>}
+          <button className="btn" onClick={() => submit()} disabled={code.length < CODE_LEN}>Join</button>
         </div>
       </div>
     </div>

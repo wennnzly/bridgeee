@@ -16,6 +16,8 @@ let transport: Transport | null = null;
 const queue: Snap[] = [];
 let pumping = false;
 let lastSeq = 0;
+/** The code we're trying to join, for the "not found" note. */
+let joining: string | null = null;
 
 function onMessage(m: ServerMsg) {
   if (m.type === 'snap') {
@@ -28,9 +30,13 @@ function onMessage(m: ServerMsg) {
   }
   if (m.type === 'error') {
     if (m.code === 'notFound') {
+      const code = joining;
       leave(false);
-      store.set({ screen: 'join' });
-      note(m.message, 'error', 6000);
+      history.replaceState(null, '', '/');
+      store.set({ screen: 'join', triedCode: code });
+      note(code
+        ? `No table called ${code}. Check the letters, or the table may have closed.`
+        : 'We couldn’t find that table. It may have closed.', 'error', 7000);
       return;
     }
     note(m.message, m.code === 'internal' ? 'error' : 'info');
@@ -126,7 +132,7 @@ function practiceSettings(): Partial<Settings> {
 /* ------------------------------------------------------------------ */
 function start(t: Transport) {
   leave(false);
-  queue.length = 0; lastSeq = 0;
+  queue.length = 0; lastSeq = 0; joining = null;
   transport = t;
 }
 
@@ -146,6 +152,7 @@ export const net = {
   join(p: StoredProfile, raw: string) {
     const code = normalizeCode(raw);
     start(new WsTransport(() => ({ type: 'hello', room: code, ...p })));
+    joining = code;
     history.replaceState(null, '', `/r/${code}`);
   },
   practice(p: StoredProfile) {
