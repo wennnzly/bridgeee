@@ -73,37 +73,108 @@ async function pump() {
 /* ------------------------------------------------------------------ */
 /* WebSocket transport with reconnect                                   */
 /* ------------------------------------------------------------------ */
+/** How long an action may go unanswered before we assume the socket is dead (every action gets a reply). */
+const REPLY_TIMEOUT_MS = 5000;
+/** Coming back to the tab after this long: phones often kill sockets in the background without closing them. */
+const HIDDEN_RECONNECT_MS = 3000;
+
 class WsTransport implements Transport {
   private ws: WebSocket | null = null;
   private closed = false;
   private tries = 0;
   private outbox: ClientMsg[] = [];
-  constructor(private hello: () => ClientMsg) { this.open(); }
+  /** When we sent something that the server should answer, and haven't heard back since. */
+  private awaitingSince: number | null = null;
+  /** The most recent unanswered message; resent after a reconnect if repeating it is harmless. */
+  private unanswered: ClientMsg | null = null;
+  /** The socket being replaced. It stays open until the new one has rejoined: if it closed first, the server
+   *  would treat that as a real disconnect (and put the teacup back down in the lobby). */
+  private retiring: WebSocket | null = null;
+  private retire() {
+    const old = this.retiring; this.retiring = null;
+    try { old?.close(); } catch { /* already gone */ }
+  }
+  private hiddenAt: number | null = null;
+  private watchdog: ReturnType<typeof setInterval>;
+  constructor(private hello: () => ClientMsg) {
+    this.open();
+    document.addEventListener('visibilitychange', this.onVisibility);
+    addEventListener('online', this.reconnectNow);
+    addEventListener('pageshow', this.onPageShow);
+    this.watchdog = setInterval(() => {
+      if (this.awaitingSince !== null && document.visibilityState === 'visible' && Date.now() - this.awaitingSince > REPLY_TIMEOUT_MS) {
+        this.reconnectNow();
+      }
+    }, 1000);
+  }
   private open() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${proto}://${location.host}/ws`);
     this.ws = ws;
     store.set({ conn: this.tries ? 'reconnecting' : 'connecting' });
+    // a replaced socket can still fire late events; only the current one counts
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.tries = 0;
       store.set({ conn: 'open' });
       ws.send(JSON.stringify(this.hello()));
       for (const m of this.outbox.splice(0)) ws.send(JSON.stringify(m));
     };
-    ws.onmessage = e => { try { onMessage(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+    ws.onmessage = e => {
+      if (this.ws !== ws) return;
+      this.awaitingSince = null; this.unanswered = null;
+      if (this.retiring) this.retire(); // the server has switched us to this socket
+      try { onMessage(JSON.parse(e.data)); } catch (err) { console.error(err); }
+    };
     ws.onclose = () => {
-      if (this.closed) return;
+      if (this.closed || this.ws !== ws) return;
       store.set({ conn: 'reconnecting' });
       const delay = Math.min(8000, 500 * 2 ** this.tries++);
-      setTimeout(() => !this.closed && this.open(), delay);
+      setTimeout(() => !this.closed && this.ws === ws && this.open(), delay);
     };
     ws.onerror = () => {};
   }
+  /** Drop the current socket (which may be silently dead) and open a fresh one now. The server
+   *  re-attaches us to our seat and sends a full sync, so the screen catches up. */
+  private reconnectNow = () => {
+    if (this.closed) return;
+    const old = this.ws;
+    // a teacup tap carries its value (ready: true/false), so sending it twice is harmless; bids and plays are not resent
+    if (this.unanswered?.type === 'ready') this.outbox.push(this.unanswered);
+    this.awaitingSince = null; this.unanswered = null;
+    this.tries = Math.max(this.tries, 1); // show "reconnecting", not "connecting"
+    if (this.retiring) this.retire();
+    this.retiring = old;
+    this.open();
+    // if the new socket never gets through, don't keep the old one around forever
+    setTimeout(() => { if (this.retiring === old) this.retire(); }, 15000);
+  };
+  private onVisibility = () => {
+    if (document.visibilityState === 'hidden') { this.hiddenAt = Date.now(); return; }
+    const away = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
+    this.hiddenAt = null;
+    if (away > HIDDEN_RECONNECT_MS || this.ws?.readyState !== WebSocket.OPEN) this.reconnectNow();
+  };
+  private onPageShow = (e: PageTransitionEvent) => { if (e.persisted) this.reconnectNow(); };
   send(m: ClientMsg) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
-    else this.outbox.push(m);
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(m));
+      // emotes can be silently rate-limited and leaving needs no answer; everything else is answered
+      if (m.type !== 'emote' && m.type !== 'leave') {
+        if (this.awaitingSince === null) this.awaitingSince = Date.now();
+        this.unanswered = m;
+      }
+    } else this.outbox.push(m);
   }
-  close() { this.closed = true; this.ws?.close(); }
+  close() {
+    this.closed = true;
+    clearInterval(this.watchdog);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    removeEventListener('online', this.reconnectNow);
+    removeEventListener('pageshow', this.onPageShow);
+    this.retire();
+    this.ws?.close();
+  }
 }
 
 /* ------------------------------------------------------------------ */

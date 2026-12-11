@@ -63,10 +63,16 @@ function send(ws: WebSocket, m: ServerMsg) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
 }
 
+const alive = new WeakMap<WebSocket, boolean>();
+
 wss.on('connection', ws => {
   let room: Room | null = null;
   let pid: string | null = null;
   let tokens = 40, last = Date.now();
+  // one function per connection: the room uses it to tell this socket apart from a newer one for the same player
+  const sendHere = (m: ServerMsg) => send(ws, m);
+  alive.set(ws, true);
+  ws.on('pong', () => alive.set(ws, true));
 
   ws.on('message', raw => {
     // simple token bucket: 20 msgs/s sustained, bursts of 40
@@ -96,7 +102,7 @@ wss.on('connection', ws => {
         if (!r || r.closed) return send(ws, { type: 'error', code: 'notFound', message: 'We couldn’t find that table' });
         room = r;
       }
-      const res = room.join(msg, m => send(ws, m));
+      const res = room.join(msg, sendHere);
       if (!res.ok) {
         send(ws, { type: 'error', code: res.code, message: res.message });
         room = null;
@@ -109,14 +115,19 @@ wss.on('connection', ws => {
   });
 
   ws.on('close', () => {
-    if (room && pid) room.disconnect(pid);
+    if (room && pid) room.disconnect(pid, sendHere);
   });
   ws.on('error', () => {});
 });
 
-// keep-alive pings so proxies don't drop idle sockets
+// keep-alive pings so proxies don't drop idle sockets; a socket that missed the last ping is dead
+// (phones often drop connections without closing them), so end it and let the room see the disconnect
 setInterval(() => {
-  for (const ws of wss.clients) if (ws.readyState === WebSocket.OPEN) ws.ping();
+  for (const ws of wss.clients) {
+    if (alive.get(ws) === false) { ws.terminate(); continue; }
+    alive.set(ws, false);
+    if (ws.readyState === WebSocket.OPEN) ws.ping();
+  }
 }, 25000).unref();
 
 http.listen(PORT, () => log(`bridgeee server on http://localhost:${PORT}  (static: ${WEB_DIST})`));

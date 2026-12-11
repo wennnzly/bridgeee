@@ -2,7 +2,7 @@
  *  "pretty" is the full look. Phones start on smooth, computers on pretty; the choice is remembered.
  *  Applied after the renderer is made, so core.ts keeps its defaults. */
 import * as THREE from 'three';
-import { isTouch, renderer, scene } from './core';
+import { MAX_DPR, isTouch, renderer, scene } from './core';
 import { sun } from './room';
 
 export type Quality = 'smooth' | 'pretty';
@@ -23,7 +23,8 @@ export function applyQuality(q: Quality, save = false) {
   if (save) try { localStorage.setItem(KEY, q); } catch { /* private mode */ }
   if (q === current) return;
   const smooth = q === 'smooth';
-  renderer.setPixelRatio(Math.min(devicePixelRatio, smooth ? 1.25 : isTouch ? 1.5 : 2));
+  // pretty uses the renderer's own cap (1.5x, or 2x on desktop with ?hq) so the two can't disagree
+  renderer.setPixelRatio(Math.min(devicePixelRatio, smooth ? 1.25 : MAX_DPR));
   renderer.setSize(innerWidth, innerHeight, false);
   // soft (PCFSoft) shadows sample many times per pixel; plain PCF with a smaller map is much cheaper
   renderer.shadowMap.type = smooth ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;

@@ -18,12 +18,20 @@ export const SUIT_WORD: Record<string, string> = { C: 'clubs', D: 'diamonds', H:
 export function Strain({ s }: { s: string }) {
   return s === 'NT' ? <span className="nt">NT</span> : <Suit s={s} />;
 }
+/** Ranks and bid levels as digits. Fraunces' flat-topped 3 reads as a 5, so numerals use Figtree (DESIGN.md §5.1). */
+export function Num({ children }: { children: React.ReactNode }) {
+  return <span className="num">{children}</span>;
+}
+/** A card rank (2-10 and A/K/Q/J), in Figtree like the card corners. */
+export function Rank({ r }: { r: number }) {
+  return <Num>{rankLabel(r)}</Num>;
+}
 export function BidText({ bid }: { bid: Bid | null }) {
   if (!bid) return <>Pass</>;
-  return <span aria-label={`${bid.level} ${SUIT_WORD[bid.strain]}`}>{bid.level}<Strain s={bid.strain} /></span>;
+  return <span aria-label={`${bid.level} ${SUIT_WORD[bid.strain]}`}><Num>{bid.level}</Num><Strain s={bid.strain} /></span>;
 }
 export function CardText({ c }: { c: string }) {
-  return <span aria-label={c}>{rankLabel(rankOf(c))}<Suit s={suitOf(c)} /></span>;
+  return <span aria-label={c}><Rank r={rankOf(c)} /><Suit s={suitOf(c)} /></span>;
 }
 export function Portrait({ animal, bot, crown, size = 26 }: { animal: Animal; bot?: boolean; crown?: boolean; size?: number }) {
   return <img src={portraitURL(animal, { bobble: bot ? P.terracotta : null, crown })} width={size} height={size} alt="" draggable={false} />;
@@ -59,7 +67,8 @@ export function Tally({ n }: { n: number }) {
   for (let g = 0; g < groups; g++) { for (let i = 0; i < 4; i++) { idx++; L(x + i * 6 + j(idx), 4 + j(idx + 1), x + i * 6 + j(idx + 2), 22 + j(idx + 3)); } L(x - 3, 19, x + 22, 6); x += 34; }
   for (let i = 0; i < rem; i++) { idx++; L(x + i * 6 + j(idx), 4 + j(idx + 1), x + i * 6 + j(idx + 2), 22 + j(idx + 3)); }
   const w = x + rem * 6 + 4;
-  return <svg width={w} height={26} viewBox={`0 0 ${w} 26`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d={lines.join(' ')} /></svg>;
+  // when squeezed for space the marks compress sideways only, keeping their height and stroke weight
+  return <svg width={w} height={26} viewBox={`0 0 ${w} 26`} preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d={lines.join(' ')} vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 /** Live-updating seconds from a snapshot's ms value. */

@@ -8,7 +8,7 @@ import { net } from '../net/connection';
 import { invite } from '../lib/invite';
 import { useNarrow } from '../lib/narrow';
 import { Sound } from '../sound';
-import { BidText, CardText, Icon, Portrait, Strain, Suit, seatName, useCountdown } from './bits';
+import { BidText, CardText, Icon, Num, Portrait, Rank, Strain, Suit, seatName, useCountdown } from './bits';
 import { P } from '../three/util';
 
 const live = (s: { busy: boolean; cine: unknown }) => !s.busy && !s.cine;
@@ -70,7 +70,7 @@ export function BiddingBox() {
           const k = key(b);
           return (
             <button key={k} className={`bidcard ${sel === k ? 'sel' : ''} ${hintOn && hk === k ? 'hint' : ''}`} disabled={!legalSet.has(k)} onClick={() => choose(k)} aria-label={`${b.level} ${b.strain}`}>
-              {b.level}<Strain s={b.strain} />
+              <Num>{b.level}</Num><Strain s={b.strain} />
             </button>
           );
         })}
@@ -118,7 +118,7 @@ export function CallPicker() {
           return (
             <button key={c} className={`rank ${suit === 'H' || suit === 'D' ? 'red' : ''} ${mine ? 'own' : ''} ${sel === c ? 'sel' : ''} ${s.settings.aids && hint === c ? 'hint' : ''}`}
               disabled={mine} onClick={() => { Sound.tap(); if (sel === c) confirm(); else setSel(c); }} aria-label={c}>
-              {rankLabel(r)}
+              <Rank r={r} />
             </button>
           );
         })}
@@ -275,9 +275,8 @@ export function resultWords(s: Snapshot) {
   const mySide = s.mySeat === null ? null : s.mySeat === k.bidder || s.mySeat === r.partner ? 'bid' : 'def';
   const iWon = mySide === null ? null : (mySide === 'bid') === r.made;
   const title = r.made ? (iWon === false ? 'They made it' : 'Made it!') : iWon === false ? 'Set…' : 'Set!';
-  const line = r.made
-    ? (r.solo ? `${bidder} made ${k.level}` : `${bidder} & ${partner} made ${k.level}`)
-    : `${k.level}`;
+  // the level itself is rendered after `line` as <Num>
+  const line = r.made ? (r.solo ? `${bidder} made ` : `${bidder} & ${partner} made `) : '';
   const pts = r.points.map((p, seat) => ({ p, name: seatName(s, seat) })).filter(x => x.p > 0).map(x => `${x.name} +${x.p}`).join(' · ');
   return { title, line, pts, defenders, bidder, partner, iWon };
 }
@@ -296,12 +295,12 @@ export function ResultCard() {
   const reason = r.reason === 'claim' ? ' (claimed)' : r.reason === 'callIt' ? (r.callIt?.correct ? ' (called it, rightly)' : ' (called it too soon)') : '';
   return (
     <div className="result paper ia" role="dialog" aria-label="Board result">
-      <div className="contract">Board {b.number} · {k.level}<Strain s={k.strain} /> by {w.bidder}</div>
+      <div className="contract">Board {b.number} · <Num>{k.level}</Num><Strain s={k.strain} /> by {w.bidder}</div>
       <h2>{w.title}</h2>
       <div className="line">
         {r.made
-          ? <>{w.line}<Strain s={k.strain} /> ({r.bidSideTricks} tricks){reason}.</>
-          : <>{w.line}<Strain s={k.strain} /> set! {w.defenders.join(' & ')} took {r.defSideTricks}{reason}.</>}
+          ? <>{w.line}<Num>{k.level}</Num><Strain s={k.strain} /> ({r.bidSideTricks} tricks){reason}.</>
+          : <>{w.line}<Num>{k.level}</Num><Strain s={k.strain} /> set! {w.defenders.join(' & ')} took {r.defSideTricks}{reason}.</>}
       </div>
       <div className="pts">{w.pts}</div>
       <div className="btns">
@@ -482,7 +481,7 @@ export function Scorepad() {
             <tbody>
               {s.history.map(h => (
                 <tr key={h.board}>
-                  <td className="b">#{h.board} {h.contract.level}<Strain s={h.contract.strain} /> {h.made ? 'made' : 'set'}</td>
+                  <td className="b">#{h.board} <Num>{h.contract.level}</Num><Strain s={h.contract.strain} /> {h.made ? 'made' : 'set'}</td>
                   {parts.map(p => { const v = h.points[p.id]; return <td key={p.id} className={v ? '' : 'zero'}>{v ? `+${v}` : h.seatIds.includes(p.id) ? '–' : ''}</td>; })}
                 </tr>
               ))}
@@ -526,7 +525,7 @@ export function Review() {
                   return (
                     <div className="suitrow" key={su}>
                       <Suit s={su} />
-                      {cs.length ? cs.map(c => <span key={c} className={c === b.called ? 'called' : ''}>{rankLabel(rankOf(c))}</span>) : <span style={{ opacity: 0.4 }}>–</span>}
+                      {cs.length ? cs.map(c => <span key={c} className={c === b.called ? 'called' : ''}><Rank r={rankOf(c)} /></span>) : <span style={{ opacity: 0.4 }}>–</span>}
                     </div>
                   );
                 })}
@@ -614,7 +613,7 @@ export function Letterbox() {
         {c?.kind === 'contract' && (
           <div className="reveal" key="contract">
             <div className="kicker">The contract is</div>
-            <div className="big">{c.level}<Strain s={c.strain} /></div>
+            <div className="big"><Num>{c.level}</Num><Strain s={c.strain} /></div>
             <div className="sub">{c.bidder === 'You' ? 'You’re' : `${c.bidder} is`} looking for the <span className="mini"><CardText c={c.called} /></span></div>
             <div className={`role ${c.roleKind}`}>{c.role}</div>
           </div>

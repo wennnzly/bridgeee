@@ -20,6 +20,8 @@ input { font: inherit; color: inherit }
 .ia, #hud button, #hud input, #hud .ia * { pointer-events: auto }
 .caveat { font-family: Caveat, cursive; font-weight: 700 }
 .fraunces { font-family: Fraunces, Georgia, serif; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 96 }
+/* ranks and bid levels: Fraunces' flat-topped 3 reads as a 5 (DESIGN.md §5.1) */
+.num { font-family: Figtree, ui-rounded, system-ui, sans-serif; font-weight: 800; font-variation-settings: normal; font-variant-numeric: lining-nums }
 .suit { display: inline-block; width: .8em; height: .8em; vertical-align: -.06em }
 .suit.red { color: var(--suit-red) } .suit.black { color: var(--suit-black) }
 .nt { font-size: .8em; letter-spacing: .02em }
@@ -129,8 +131,14 @@ svg.ink { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linecap: ro
 .tally .row { display: flex; align-items: center; gap: 10px; min-height: 30px }
 .tally .who { font: 700 19px/1 Caveat; min-width: 82px }
 .tally .who.us { color: var(--team-us) } .tally .who.them { color: var(--team-them) }
-.tally .marks { color: var(--ink); display: flex; align-items: center; font: 700 22px/1 Caveat }
-.tally .of { font: 700 17px/1 Caveat; color: var(--ink-soft); margin-left: auto; padding-left: 8px }
+.tally .who { flex-shrink: 0 }
+/* the marks give way when space is short (many tricks, narrow phones); the numbers never do */
+.tally .marks { color: var(--ink); display: flex; align-items: center; font: 700 22px/1 Caveat; min-width: 0; flex: 0 1 auto; overflow: hidden }
+.tally .marks svg { max-width: 100%; height: 26px }
+.tally .of { font: 700 17px/1 Caveat; color: var(--ink-soft); margin-left: auto; padding-left: 8px; flex-shrink: 0; white-space: nowrap }
+/* your own count: on desktop it's on your nameplate; phones hide that, so it shows in the tally (see @media) */
+.tally .mine-row { display: none; font: 600 16px/1.2 Caveat; color: var(--ink-soft); margin-top: 2px }
+.tally .mine-row b, .tally .mine b { color: var(--ink) }
 .tally .need { font: 600 17px/1.15 Caveat; color: var(--ink-soft) }
 .tally .need b { color: var(--ink) }
 
@@ -204,7 +212,10 @@ svg.ink { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linecap: ro
 /* ---------- prompt ---------- */
 .prompt { position: absolute; left: 50%; bottom: 25vh; transform: translate(-50%, 10px) rotate(-1deg); padding: 8px 18px 9px; font: 700 25px/1 Caveat; opacity: 0; transition: opacity .3s, transform .4s var(--ease-out); white-space: nowrap }
 .prompt.show { opacity: 1; transform: translate(-50%, 0) rotate(-1deg) }
+/* fade out while a finger drags across the hand, so the enlarged card is not covered */
+body.scrubbing .prompt.show { opacity: 0; transition: opacity .15s }
 .prompt b { color: var(--terracotta); font-weight: 700 }
+.prompt .suit { width: 21px; height: 21px; margin: 0 3px 0 4px; vertical-align: -2px }
 .prompt .timer { display: inline-block; margin-left: 8px; color: var(--terracotta) }
 
 /* ---------- bidding box ---------- */
@@ -408,6 +419,7 @@ body.cine .top-left, body.cine .top-right, body.cine .you, body.cine .bottom-lef
   .tag { width: 96px; padding: 25px 6px 9px } .tag .code { font-size: 22px } .tag .copy span { display: none }
   .slip { top: calc(var(--safe-t) + 148px); width: 180px; padding: 6px 7px 8px } .slip td { font-size: 18px; height: 24px } .slip th { font-size: 10.5px }
   .you { display: none }
+  .tally .mine-row { display: block }
   .prompt { bottom: calc(21vh + 60px); font-size: 21px }
   .actions { bottom: calc(var(--safe-b) + 23vh) }
   /* the phone lobby: one bottom sheet, sized to the visible screen (dvh) so Safari's toolbar can't hide it */
@@ -439,7 +451,7 @@ body.cine .top-left, body.cine .top-right, body.cine .you, body.cine .bottom-lef
   .plaque .label { font-size: 9px; letter-spacing: .12em }
   .plaque .contract { font-size: 26px } .plaque .contract.pending { font-size: 17px }
   .plaque .by { font-size: 11.5px } .plaque .roleline { font-size: 15px; margin-top: 2px }
-  .tally { max-width: 168px } .tally .more { display: none } .tally .who { min-width: 58px; font-size: 15px } .tally .of { font-size: 15px }
+  .tally { max-width: 196px } .tally .more { display: none } .tally .who { min-width: 58px; font-size: 15px } .tally .of { font-size: 15px }
   .tag-wrap { transform-origin: 50% 0 } .tag { width: 86px; padding: 24px 6px 8px } .tag .code { font-size: 19px } .tag .lbl { font-size: 8.5px }
   .slip { top: calc(var(--safe-t) + 128px); width: 150px; right: 8px } .slip th { font-size: 9.5px } .slip td { font-size: 16px; height: 22px }
   .bidgrid { max-height: 27vh }

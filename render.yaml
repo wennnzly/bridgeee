@@ -1,0 +1,17 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# One Node web service serves the built client and the WebSockets (/ws).
+# Rooms live in memory, so this must stay a single instance, and every
+# deploy or restart (including free-plan sleep) closes all open tables.
+services:
+  - type: web
+    name: bridgeee
+    runtime: node
+    plan: free
+    # devDependencies (vite, typescript) are needed for the build, so don't set NODE_ENV=production here
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

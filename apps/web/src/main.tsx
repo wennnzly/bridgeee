@@ -13,7 +13,7 @@ import { applyQuality, loadQuality } from './three/quality';
 async function boot() {
   try {
     await Promise.race([
-      Promise.all(['800 98px Fraunces', '700 30px Caveat', '700 14px Figtree'].map(f => document.fonts.load(f))),
+      Promise.all(['800 98px Fraunces', '700 30px Caveat', '700 14px Figtree', '800 98px Figtree'].map(f => document.fonts.load(f))),
       new Promise(r => setTimeout(r, 3500)),
     ]);
   } catch { /* fonts are a nicety */ }
